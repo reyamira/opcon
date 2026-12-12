@@ -1,5 +1,5 @@
 [package]
-name = "operation-contract"
+name = "opcon"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -8,7 +8,7 @@ repository.workspace = true
 readme = "README.md"
 keywords = ["rpc", "tarpc", "mcp", "json-schema", "typescript"]
 categories = ["api-bindings", "development-tools"]
-description = "Offline operation contracts projected from one tarpc service declaration"
+description = "Rust operation contracts for MCP tools, CLI commands, TypeScript types, and validated tarpc requests"
 
 [package.metadata.docs.rs]
 features = ["clap"]
@@ -18,7 +18,7 @@ default = []
 clap = ["dep:clap"]
 
 [dependencies]
-operation-contract-macros.workspace = true
+opcon-macros.workspace = true
 clap = { version = "4.5", features = ["string"], optional = true }
 serde.workspace = true
 serde_json.workspace = true

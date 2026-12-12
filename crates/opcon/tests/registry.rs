@@ -1,4 +1,4 @@
-use operation_contract::{Exposure, Operation, Registry, Surface};
+use opcon::{Exposure, Operation, Registry, Surface};
 use serde_json::{Value, json};
 
 fn operation(exposure: Exposure) -> Operation {
@@ -179,7 +179,7 @@ fn canonical_action_field_uses_a_distinct_external_name() {
             .is_err()
     );
     let tools = registry.tools(Surface::Javascript);
-    let public_schema = operation_contract::SchemaValidator::new(&tools[0]["inputSchema"]).unwrap();
+    let public_schema = opcon::SchemaValidator::new(&tools[0]["inputSchema"]).unwrap();
     assert!(public_schema.is_valid(&json!({"action":"launch", "desktop_action":"new-window"})));
     assert!(!public_schema.is_valid(&json!({"action":"launch"})));
 }
@@ -209,7 +209,7 @@ fn flat_tagged_enum_tools_advertise_object_arguments_and_preserve_actions() {
         schema
     );
     assert_eq!(registry.operations(Surface::Mcp)[0]["inputSchema"], schema);
-    let advertised = operation_contract::SchemaValidator::new(&tools[0]["inputSchema"]).unwrap();
+    let advertised = opcon::SchemaValidator::new(&tools[0]["inputSchema"]).unwrap();
     for (arguments, expected) in [
         (json!({"action":"list"}), Lookup::List {}),
         (
@@ -262,12 +262,11 @@ fn tool_envelopes_intersect_object_type_without_changing_canonical_schemas() {
             vec![Exposure::new(Surface::Mcp, "value")],
         )])
         .unwrap();
-        let canonical = operation_contract::SchemaValidator::new(&schema).unwrap();
+        let canonical = opcon::SchemaValidator::new(&schema).unwrap();
         let tools = registry.tools(Surface::Mcp);
         assert_eq!(tools[0]["inputSchema"]["type"], "object");
         assert_eq!(registry.definition("value").unwrap()["inputSchema"], schema);
-        let advertised =
-            operation_contract::SchemaValidator::new(&tools[0]["inputSchema"]).unwrap();
+        let advertised = opcon::SchemaValidator::new(&tools[0]["inputSchema"]).unwrap();
         for arguments in [
             json!(null),
             json!(false),

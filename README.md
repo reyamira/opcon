@@ -1,32 +1,35 @@
-<h1 align="center"><img src="docs/assets/header.svg" width="100%" alt="Operation Contract — Define once. Expose everywhere."></h1>
+<h1 align="center"><img src="docs/assets/header.svg" width="100%" alt="OpCon — Define once. Expose everywhere."></h1>
 
 <p align="center">
-  <a href="https://crates.io/crates/operation-contract"><img alt="crates.io" src="https://img.shields.io/crates/v/operation-contract?label=crates.io&amp;color=c55220"></a>
-  <a href="https://docs.rs/operation-contract/"><img alt="API documentation" src="https://docs.rs/operation-contract/badge.svg"></a>
+  <a href="https://crates.io/crates/opcon"><img alt="OpCon on crates.io" src="https://img.shields.io/crates/v/opcon?label=crates.io&amp;color=c55220"></a>
+  <a href="https://docs.rs/opcon/"><img alt="API documentation" src="https://docs.rs/opcon/badge.svg"></a>
   <a href="https://github.com/reyamira/operation-contract/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/reyamira/operation-contract/actions/workflows/ci.yml/badge.svg?branch=main"></a>
 </p>
 
-**Operation Contract is a Rust library for keeping a CLI, MCP tools, and TypeScript clients in sync.** Declare an operation once. Choose what each interface exposes. Validate calls against the same Rust request before dispatch.
+**OpCon keeps CLI commands, MCP tools, and TypeScript clients in sync with one Rust operation contract.** Declare an operation once. Choose what each interface exposes. Validate calls against the same Rust request before dispatch.
 
-[Install](#install) · [Integrate one operation](docs/integrate.md) · [Queue quickstart](docs/queue.md) · [API reference](https://docs.rs/operation-contract/) · [For coding agents](#for-coding-agents) · [Upgrade from 0.1](CHANGELOG.md#migrate-from-01)
+[Install](#install) · [Integrate one operation](docs/integrate.md) · [Queue quickstart](docs/queue.md) · [API guide](crates/opcon/README.md) · [For coding agents](#for-coding-agents) · [Migration notes](CHANGELOG.md)
 
 ## Install
 
-Operation Contract is a library, not a binary. With Rust 1.93 or later, run these commands in the package that declares your service. No repository checkout required.
+**OpCon is the new name for Operation Contract.** If you use `operation-contract` 0.2, follow the [migration guide](CHANGELOG.md#migrate-from-operation-contract). The original crates remain available.
+
+With Rust 1.93 or later, run these commands in the package that declares your service. No repository checkout required.
 
 ```sh
-cargo add operation-contract@0.2 'schemars@=1.2.3' 'ts-rs@=12.0.1'
+cargo add opcon@0.3
+cargo add 'schemars@=1.2.3' 'ts-rs@=12.0.1'
 cargo add serde@1 --features derive
 cargo add serde_json --features arbitrary_precision
 cargo add 'tarpc@=0.38.0' --no-default-features --features serde1
 ```
 
-The core crate re-exports `#[operation_contract::service]`. Its generated code uses the other crates directly. If your workspace already manages these dependencies, [check versions and features](crates/operation-contract/README.md#dependencies-and-versions) before changing them.
+The core crate re-exports `#[opcon::service]`. Its generated code uses the other crates directly. If your workspace already manages these dependencies, [check versions and features](crates/opcon/README.md#dependencies-and-versions) before changing them.
 
 **Optional CLI:** To generate Clap commands and attach them to your own command, also run:
 
 ```sh
-cargo add operation-contract@0.2 --features clap
+cargo add opcon@0.3 --features clap
 cargo add clap@4.5
 ```
 
@@ -34,10 +37,10 @@ cargo add clap@4.5
 
 ## Try it in a checkout
 
-If you cloned this repository, run the [queue example](crates/operation-contract/examples/queue.rs) from its root. No server or credentials required.
+Run the [queue example](crates/opcon/examples/queue.rs) from the root of this repository. No server or credentials required.
 
 ```sh
-cargo run -q -p operation-contract \
+cargo run -q -p opcon \
   --features clap --example queue -- \
   jobs enqueue --title "Write release notes"
 ```
@@ -55,7 +58,7 @@ Notice the `queue` in the result. You never supplied it.
 **After:** Bind `queue` once for both interfaces. The caller supplies a title. The application chooses the queue.
 
 ```rust
-#[operation_contract::service]
+#[opcon::service]
 trait JobQueue {
     /// Add a job to the local queue.
     #[operation(exposures = exposures)]

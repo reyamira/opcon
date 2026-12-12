@@ -14,7 +14,7 @@ mod registry;
 mod schema;
 mod typescript;
 
-pub use operation_contract_macros::service;
+pub use opcon_macros::service;
 pub use registry::{Exposure, Operation, PreparedCall, Registry, Surface};
 pub use schema::SchemaValidator;
 pub use typescript::{TYPESCRIPT_JSON_VALUE, TypeScript, typescript_binding};

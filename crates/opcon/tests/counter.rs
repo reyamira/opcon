@@ -1,5 +1,5 @@
 //! An independent non-desktop consumer. Calls use tarpc's real generated Serve.
-use operation_contract::{ContractError, Exposure, JsonValue, SchemaValidator, Surface};
+use opcon::{ContractError, Exposure, JsonValue, SchemaValidator, Surface};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -53,7 +53,7 @@ fn rust_only(_: &str, _: &Value) -> Vec<Exposure> {
     vec![Exposure::new(Surface::Rust, "reset")]
 }
 
-#[operation_contract::service(derive = [Clone])]
+#[opcon::service(derive = [Clone])]
 trait CounterApi {
     /// Add to the private counter without exposing its scope field.
     #[operation(exposures = projection)]
@@ -202,6 +202,6 @@ fn offline_schema_enforces_recursion_tuples_patterns_and_unused_references() {
             .unwrap()
             .is_valid(&json!({"$ref":"literal instance data"}))
     );
-    let binding = operation_contract::typescript_binding("TreeTuple", &schema).unwrap();
+    let binding = opcon::typescript_binding("TreeTuple", &schema).unwrap();
     assert!(binding.contains("TreeTupleRef"));
 }

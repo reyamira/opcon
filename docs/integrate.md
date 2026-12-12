@@ -2,7 +2,7 @@
 
 Use this guide when two interfaces describe the same Rust operation independently. Start with one real caller on each interface. Keep the current handlers and public syntax. If you only need a CLI parser, use Clap directly.
 
-For a `0.1` project that already uses Operation Contract, see [the 0.2 migration](../CHANGELOG.md#migrate-from-01) instead.
+If your project already uses Operation Contract, follow the [OpCon migration notes](../CHANGELOG.md) first.
 
 ## Choose the boundary
 
@@ -14,17 +14,17 @@ The names differ on purpose. The duplicated rule is **who can choose the queue**
 | --- | --- |
 | Separate request schemas and field mappings | Rust request and response types, handler, business rules |
 | Handwritten MCP tool definitions and argument conversion | MCP server, transport, identity, authorization, cancellation |
-| Repeated CLI flags that the [Clap adapter](../crates/operation-contract/CLAP.md#supported-shapes-and-limits) supports | Root command, positional arguments, short flags, file access policy |
+| Repeated CLI flags that the [Clap adapter](../crates/opcon/CLAP.md#supported-shapes-and-limits) supports | Root command, positional arguments, short flags, file access policy |
 | Handwritten TypeScript copies of public request types | Client methods, connection state, serialization and error handling |
 
 ## Prove the mapping
 
-Run the [install commands](../README.md#install) in the package that owns the service. For a workspace, run them from the member directory or select the member with `-p`. Keep existing workspace dependency settings when they meet the [version requirements](../crates/operation-contract/README.md#dependencies-and-versions).
+Run the [install commands](../README.md#install) in the package that owns the service. For a workspace, run them from the member directory or select the member with `-p`. Keep existing workspace dependency settings when they meet the [version requirements](../crates/opcon/README.md#dependencies-and-versions).
 
 Save this example as `tests/job_contract.rs` in that package. It tests the arguments **after** CLI parsing. It does not need the `clap` feature, an MCP client, or a running service.
 
 ```rust
-use operation_contract::{ContractError, Exposure, Surface};
+use opcon::{ContractError, Exposure, Surface};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -59,7 +59,7 @@ fn public(_: &str, _: &Value) -> Vec<Exposure> {
     .collect()
 }
 
-#[operation_contract::service]
+#[opcon::service]
 trait Jobs {
     #[operation(exposures = public)]
     async fn enqueue(request: Job) -> Result<u32, Failure>;
@@ -93,11 +93,11 @@ Both calls must produce `JobsRequest::Enqueue`. Both must reject an explicit `qu
 
 ## Connect the real adapters
 
-1. **Move the declaration into the service module.** Reuse the application's request, success, and error types. Keep one argument named `request` and a common error type across methods. If the trait already uses `#[tarpc::service]`, replace that attribute with `#[operation_contract::service]`. Do not stack them. Import the resulting contract into the test instead of keeping a second declaration.
-2. **Choose every public interface.** Without an exposure provider, an operation appears on Rust, REPL, MCP, and JavaScript, but not CLI. Return an empty vector for an internal operation. `rename` takes the external name first. `fixed` rejects caller input; `default` fills an omitted field. See [exposure rules](../crates/operation-contract/README.md#providers-and-exposure).
-3. **Route discovery and calls together.** Use `JobsContract::registry().tools(Surface::Mcp)` for MCP discovery. Pass the client's public tool name and arguments to `JobsContract::prepare`. For CLI input, keep the current parser or use [generated commands](../crates/operation-contract/CLAP.md#api). Pass the public tool and arguments, not the canonical Rust field names.
-4. **Dispatch only after validation and authorization.** Handle preparation errors before side effects. Check the caller's permission for the underlying operation and resource. Route the typed request to the existing handler. Map the response with `JobsContract::into_result` where appropriate. The [queue example](../crates/operation-contract/examples/queue.rs) demonstrates local dispatch, not authentication.
-5. **Generate client types if needed.** Use `registry.operations(surface)` for each client interface and `typescript_binding(name, &schema)` for its public schemas. `JobsContract::typescript()` describes the Rust wire types, not the renamed MCP arguments. Keep runtime validation and use a lossless codec for full-width integers. See [generation details](../crates/operation-contract/README.md#validation-and-generation).
+1. **Move the declaration into the service module.** Reuse the application's request, success, and error types. Keep one argument named `request` and a common error type across methods. If the trait already uses `#[tarpc::service]`, replace that attribute with `#[opcon::service]`. Do not stack them. Import the resulting contract into the test instead of keeping a second declaration.
+2. **Choose every public interface.** Without an exposure provider, an operation appears on Rust, REPL, MCP, and JavaScript, but not CLI. Return an empty vector for an internal operation. `rename` takes the external name first. `fixed` rejects caller input; `default` fills an omitted field. See [exposure rules](../crates/opcon/README.md#providers-and-exposure).
+3. **Route discovery and calls together.** Use `JobsContract::registry().tools(Surface::Mcp)` for MCP discovery. Pass the client's public tool name and arguments to `JobsContract::prepare`. For CLI input, keep the current parser or use [generated commands](../crates/opcon/CLAP.md#api). Pass the public tool and arguments, not the canonical Rust field names.
+4. **Dispatch only after validation and authorization.** Handle preparation errors before side effects. Check the caller's permission for the underlying operation and resource. Route the typed request to the existing handler. Map the response with `JobsContract::into_result` where appropriate. The [queue example](../crates/opcon/examples/queue.rs) demonstrates local dispatch, not authentication.
+5. **Generate client types if needed.** Use `registry.operations(surface)` for each client interface and `typescript_binding(name, &schema)` for its public schemas. `JobsContract::typescript()` describes the Rust wire types, not the renamed MCP arguments. Keep runtime validation and use a lossless codec for full-width integers. See [generation details](../crates/opcon/README.md#validation-and-generation).
 
 ## Before removing the old definitions
 

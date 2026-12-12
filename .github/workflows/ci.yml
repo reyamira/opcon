@@ -14,7 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        features: ["", "operation-contract/clap"]
+        features: ["", "opcon/clap"]
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -40,7 +40,7 @@ jobs:
       - name: Check the generated TypeScript boundary
         if: matrix.features == ''
         run: |
-          cargo run --locked -p operation-contract --example type_boundary > "$RUNNER_TEMP/contract.ts"
+          cargo run --locked -p opcon --example type_boundary > "$RUNNER_TEMP/contract.ts"
           npm exec --yes --package=typescript@6.0.3 -- tsc --strict --noEmit --target esnext "$RUNNER_TEMP/contract.ts"
       - name: Verify registry packages together without uploading
         run: cargo publish --workspace --locked --features '${{ matrix.features }}' --registry crates-io --dry-run
@@ -49,7 +49,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        features: ["", "operation-contract/clap"]
+        features: ["", "opcon/clap"]
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:

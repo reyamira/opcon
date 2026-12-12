@@ -1,5 +1,5 @@
 [package]
-name = "operation-contract-macros"
+name = "opcon-macros"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -8,7 +8,7 @@ repository.workspace = true
 readme = "README.md"
 keywords = ["rpc", "tarpc", "proc-macro"]
 categories = ["development-tools::procedural-macro-helpers"]
-description = "One service declaration for tarpc and operation-contract projections"
+description = "Service declaration macro for OpCon and tarpc"
 
 [lib]
 proc-macro = true

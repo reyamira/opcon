@@ -1,5 +1,5 @@
 use clap::{Arg, Command, error::ErrorKind};
-use operation_contract::{Exposure, Operation, Registry, Surface, clap::Cli};
+use opcon::{Exposure, Operation, Registry, Surface, clap::Cli};
 use serde_json::{Value, json};
 
 fn operation(name: &str, schema: Value, cli: Value, exposures: Vec<Exposure>) -> Operation {

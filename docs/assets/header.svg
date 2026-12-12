@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 304" width="1280" height="304" role="img" aria-labelledby="header-title header-desc">
-  <title id="header-title">Operation Contract</title>
+  <title id="header-title">OpCon</title>
   <desc id="header-desc">Define once. Expose everywhere. One orange diamond opens into three aligned layers.</desc>
   <defs>
     <pattern id="lattice" x="1048" y="48" width="112" height="56" patternUnits="userSpaceOnUse">
@@ -29,7 +29,7 @@
     </g>
   </g>
   <g font-family="Geist, Inter, Arial, sans-serif">
-    <text x="62" y="148" font-weight="650" font-size="80" letter-spacing="-3.6" fill="#f8f3e8">Operation Contract</text>
-    <text x="66" y="212" font-size="36" font-weight="450" letter-spacing="-.8" fill="#f8f3e8">Define once.<tspan fill="#ff9159"> Expose everywhere.</tspan></text>
+    <text x="60" y="152" font-weight="700" font-size="126" letter-spacing="-6" fill="#f8f3e8">OpCon</text>
+    <text x="66" y="228" font-size="41" font-weight="450" letter-spacing="-1" fill="#f8f3e8">Define once.<tspan dx="10" fill="#ff9159">Expose everywhere.</tspan></text>
   </g>
 </svg>

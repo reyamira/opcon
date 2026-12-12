@@ -18,7 +18,7 @@ struct Options {
 impl Parse for Options {
     fn parse(input: ParseStream<'_>) -> syn::Result<Self> {
         let mut result = Self {
-            companion: parse_quote!(::operation_contract),
+            companion: parse_quote!(::opcon),
             derives: Vec::new(),
         };
         while !input.is_empty() {
@@ -106,7 +106,7 @@ fn operation_options(attrs: &mut Vec<Attribute>) -> syn::Result<OperationOptions
 /// Each async method takes exactly one `request` DTO and returns `Result<T, E>`.
 /// All methods share E; E must implement `From<ContractError>`. Additional
 /// `derive = [Path, ...]` entries apply to actual tarpc request/response enums.
-/// `crate = path` selects a renamed/reexported operation-contract dependency.
+/// `crate = path` selects a renamed or re-exported `opcon` dependency.
 #[proc_macro_attribute]
 pub fn service(attribute: TokenStream, input: TokenStream) -> TokenStream {
     let options = parse_macro_input!(attribute as Options);

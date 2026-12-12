@@ -1,15 +1,16 @@
-# operation-contract
+# OpCon (`opcon`)
 
-This crate generates interface contracts from one tarpc service declaration.
+OpCon generates interface contracts from one tarpc service declaration.
 It validates public arguments and prepares typed requests without starting a service.
 Your application owns transport, scheduling, and authorization.
 
 ## Dependencies and versions
 
-Run these commands in the consuming Rust package to use the service macro:
+With Rust 1.93 or later, run these commands in the consuming package:
 
 ```sh
-cargo add operation-contract@0.2 'schemars@=1.2.3' 'ts-rs@=12.0.1'
+cargo add opcon@0.3
+cargo add 'schemars@=1.2.3' 'ts-rs@=12.0.1'
 cargo add serde@1 --features derive
 cargo add serde_json --features arbitrary_precision
 cargo add 'tarpc@=0.38.0' --no-default-features --features serde1
@@ -20,7 +21,7 @@ If you manage dependencies in a workspace, use these manifest entries instead:
 
 ```toml
 [dependencies]
-operation-contract = "0.2"
+opcon = "0.3"
 schemars = "=1.2.3"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["arbitrary_precision"] }
@@ -50,34 +51,49 @@ Default features are empty. Default builds do not depend on Clap.
 Enable `clap` only when you need generated CLI commands:
 
 ```toml
-operation-contract = { version = "0.2", features = ["clap"] }
+opcon = { version = "0.3", features = ["clap"] }
 clap = "4.5"
 ```
 
-The adapter lives at `operation_contract::clap`.
-Its [module guide](https://docs.rs/operation-contract/0.2.0/operation_contract/clap/)
-describes argument shapes, presentation metadata, JSON files, and parsing limits.
-The [queue tutorial](https://github.com/reyamira/operation-contract/blob/v0.2.0/crates/operation-contract/examples/queue.rs)
-shows local tarpc dispatch and MCP metadata.
+With Cargo, run `cargo add opcon@0.3 --features clap` and `cargo add clap@4.5`.
+The adapter lives at `opcon::clap`.
+The [Clap module guide](https://docs.rs/opcon/0.3.0/opcon/clap/) describes argument shapes, presentation metadata, JSON files, and parsing limits.
+The [queue tutorial](https://github.com/reyamira/operation-contract/blob/v0.3.0/crates/opcon/examples/queue.rs) shows local tarpc dispatch and MCP metadata.
 
 From this checkout, run:
 
 ```sh
-cargo run -p operation-contract --features clap --example queue -- jobs enqueue --title report
+cargo run -p opcon --features clap --example queue -- jobs enqueue --title report
 ```
+
+### Migrating from 0.2 to 0.3
+
+Replace the `operation-contract` dependency with `opcon = "0.3"`.
+Keep any enabled features, including `clap`.
+Replace `operation_contract` imports and attribute paths with `opcon`, including `#[opcon::service]` and `opcon::clap`.
+If you use the macro implementation crate directly, replace `operation-contract-macros` with `opcon-macros`.
+Prefer the core crate's `service` re-export instead.
+Update package selectors from `-p operation-contract` to `-p opcon`.
+Update checkout paths from `crates/operation-contract` to `crates/opcon`.
+The matching macro directory becomes `crates/opcon-macros`.
+
+The Cargo package version changes to `0.3.0`. The wire format does not change.
+`CONTRACT_VERSION` remains `1`. Keep checking the manifest version and fingerprint before mutations.
+The [published 0.2.0 documentation](https://docs.rs/operation-contract/0.2.0/operation_contract/)
+still describes `operation-contract`, not the renamed source checkout.
 
 ### Migrating from 0.1
 
-Remove the `operation-contract-clap` dependency and enable the core `clap` feature.
-Replace `operation_contract_clap::{Cli, Error, Invocation}` imports with
-`operation_contract::clap::{Cli, Error, Invocation}`.
+Version 0.2 moved the separate `operation-contract-clap` adapter into the core crate's optional `clap` feature.
+For the current checkout, remove `operation-contract-clap` and enable `opcon`'s `clap` feature as shown above.
+Replace `operation_contract_clap::{Cli, Error, Invocation}` imports with `opcon::clap::{Cli, Error, Invocation}`.
 Keep your direct `clap` dependency if you use Clap types.
-The adapter API and behavior remain unchanged.
+The adapter API and behavior did not change when it moved.
 
 The macro crate remains separate and pinned to the core version.
-Continue using its re-export, `#[operation_contract::service]`.
+Use its re-export, `#[opcon::service]`.
 Published 0.1 crates remain available on crates.io.
-The 0.2 workspace does not include a separate adapter crate or compatibility shim.
+Neither the 0.2 workspace nor the current workspace includes a separate adapter crate or compatibility shim.
 
 ## Independent consumer
 
@@ -87,7 +103,7 @@ The local state changes only after argument preparation succeeds.
 
 ```rust
 use std::cell::Cell;
-use operation_contract::{ContractError, Exposure, JsonValue, Surface};
+use opcon::{ContractError, Exposure, JsonValue, Surface};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -109,7 +125,7 @@ fn public(_: &str, _: &Value) -> Vec<Exposure> {
         .action("add").fixed("scope", json!("local"))]
 }
 
-#[operation_contract::service]
+#[opcon::service]
 trait Counter {
     #[operation(exposures = public)]
     async fn add(request: Add) -> Result<JsonValue, Failure>;

@@ -1,9 +1,9 @@
 //! Emit a strict TypeScript type check against actual generated aliases.
 //! This example does not invoke a compiler or require Node in Rust tests.
-use operation_contract::{TypeScript, typescript_binding};
+use opcon::{TypeScript, typescript_binding};
 use serde_json::json;
 
-fn main() -> Result<(), operation_contract::ContractError> {
+fn main() -> Result<(), opcon::ContractError> {
     let schema = json!({
         "type":"object",
         "properties":{

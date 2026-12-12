@@ -1,5 +1,5 @@
 use clap::{Command, error::ErrorKind};
-use operation_contract::{Exposure, Operation, Registry, Surface, clap::Cli};
+use opcon::{Exposure, Operation, Registry, Surface, clap::Cli};
 use serde_json::{Value, json};
 
 #[test]
