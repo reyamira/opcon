@@ -1,18 +1,17 @@
 //! One job operation, projected as MCP metadata and a generated CLI.
 //!
 //! Enqueue a job:
-//! cargo run -q -p operation-contract-clap --example queue -- jobs enqueue --title "Write release notes"
+//! cargo run -q -p operation-contract --features clap --example queue -- jobs enqueue --title "Write release notes"
 //!
 //! Inspect the agent-facing tool definitions without dispatching:
-//! cargo run -q -p operation-contract-clap --example queue -- --mcp-schema
+//! cargo run -q -p operation-contract --features clap --example queue -- --mcp-schema
 //!
 //! This example uses local tarpc Serve dispatch. It starts no server or transport.
 
 use std::{error::Error, fmt};
 
 use clap::{Arg, ArgAction, Command};
-use operation_contract::{ContractError, Exposure, Surface};
-use operation_contract_clap::Cli;
+use operation_contract::{ContractError, Exposure, Surface, clap::Cli};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};

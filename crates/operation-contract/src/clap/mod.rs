@@ -1,11 +1,11 @@
-#![doc = include_str!("../README.md")]
+#![doc = include_str!("../../CLAP.md")]
 
 mod command;
 mod metadata;
 mod schema;
 
+use crate::{Registry, Surface};
 use command::{Operation, Tool, invalid_matches};
-use operation_contract::{Registry, Surface};
 use serde_json::Value;
 use std::{collections::BTreeMap, fmt, path::PathBuf};
 

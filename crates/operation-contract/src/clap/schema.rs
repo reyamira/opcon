@@ -1,10 +1,10 @@
-use crate::Error;
+use super::Error;
+use crate::SchemaValidator;
 use clap::{
     Arg, Command,
     builder::{PossibleValue, TypedValueParser},
     error::ErrorKind,
 };
-use operation_contract::SchemaValidator;
 use serde_json::{Value, json};
 use std::{
     collections::{BTreeMap, BTreeSet},

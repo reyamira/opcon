@@ -2,20 +2,18 @@
 members = [
     "crates/operation-contract",
     "crates/operation-contract-macros",
-    "crates/operation-contract-clap",
 ]
 resolver = "3"
 
 [workspace.package]
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.93"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/reyamira/operation-contract"
 
 [workspace.dependencies]
-operation-contract = { path = "crates/operation-contract", version = "=0.1.0" }
-operation-contract-macros = { path = "crates/operation-contract-macros", version = "=0.1.0" }
+operation-contract-macros = { path = "crates/operation-contract-macros", version = "=0.2.0" }
 futures = "0.3"
 schemars = "=1.2.3"
 serde = { version = "1", features = ["derive"] }

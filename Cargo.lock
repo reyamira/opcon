@@ -725,8 +725,9 @@ checksum = "c913ac17a6c451661ee255f4625d143e51647ae78ebd969b75e41c4442f4fe47"
 
 [[package]]
 name = "operation-contract"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
+ "clap",
  "futures",
  "jsonschema",
  "operation-contract-macros",
@@ -739,22 +740,8 @@ dependencies = [
 ]
 
 [[package]]
-name = "operation-contract-clap"
-version = "0.1.0"
-dependencies = [
- "clap",
- "futures",
- "operation-contract",
- "schemars",
- "serde",
- "serde_json",
- "tarpc",
- "ts-rs",
-]
-
-[[package]]
 name = "operation-contract-macros"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "proc-macro2",
  "quote",

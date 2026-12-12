@@ -24,6 +24,9 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
+        with:
+          toolchain: stable
       - name: Require the selected tag, confirmed version and workspace to agree
         env:
           VERSION: ${{ inputs.version }}
@@ -31,8 +34,14 @@ jobs:
           test "$GITHUB_REF_NAME" = "v$VERSION"
           git merge-base --is-ancestor HEAD origin/main
           cargo metadata --locked --no-deps --format-version 1 | jq -e --arg version "$VERSION" '
-            ([.packages[].name] | sort) == ["operation-contract", "operation-contract-clap", "operation-contract-macros"]
-            and all(.packages[]; .version == $version)'
+            ([.packages[].name] | sort) == ["operation-contract", "operation-contract-macros"]
+            and all(.packages[]; .version == $version)
+            and (.packages[] | select(.name == "operation-contract") |
+              .features.default == []
+              and .features.clap == ["dep:clap"]
+              and any(.dependencies[]; .name == "clap" and .optional and .kind == null)
+              and any(.dependencies[];
+                .name == "operation-contract-macros" and .req == ("=" + $version)))'
 
   verify:
     needs: preflight

@@ -1,13 +1,13 @@
-use crate::{
+use super::{
     Error, Invocation,
     metadata::{Presentation, check_long},
     schema::{self, FieldParser, Kind},
 };
+use crate::SchemaValidator;
 use clap::{
     Arg, ArgAction, ArgGroup, ArgMatches, Command, builder::ValueParser, error::ErrorKind,
     parser::ValueSource,
 };
-use operation_contract::SchemaValidator;
 use serde_json::{Map, Value};
 use std::{
     collections::{BTreeMap, BTreeSet},

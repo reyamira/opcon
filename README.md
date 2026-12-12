@@ -14,21 +14,24 @@ chooses the queue. One rule controls both the CLI flags and the MCP input schema
 })
 ```
 
-This workspace contains three Rust crates:
+This workspace contains two Rust crates:
 
 | Crate | Responsibility |
 | --- | --- |
-| [`operation-contract`](crates/operation-contract) | Exposure rules, offline schema validation, request preparation, and TypeScript generation. |
+| [`operation-contract`](crates/operation-contract) | Exposure rules, offline validation, TypeScript generation, and the optional `clap` adapter. |
 | [`operation-contract-macros`](crates/operation-contract-macros) | The service attribute that generates real tarpc request and response types plus a contract. |
-| [`operation-contract-clap`](crates/operation-contract-clap) | Clap commands and argument parsing from the contract's CLI projection. |
 
 Use `#[operation_contract::service]` through the core crate's macro re-export.
 The crates generate contracts and typed requests.
 They do not start an MCP server, choose a transport, or schedule RPC calls.
 
+The core crate has no default features.
+Enable its `clap` feature to use `operation_contract::clap`.
+Normal default builds do not depend on Clap.
+
 ## Try a complete example
 
-The [queue tutorial](crates/operation-contract-clap/examples/queue.rs) declares one
+The [queue tutorial](crates/operation-contract/examples/queue.rs) declares one
 `enqueue` operation and exposes it as the `jobs` tool on MCP and CLI surfaces.
 Its request contains `title` and `queue`, but the public caller supplies only `title`.
 The application fixes `queue` to `"tutorial"`.
@@ -36,7 +39,7 @@ The application fixes `queue` to `"tutorial"`.
 From this checkout, with Rust 1.93 or later, run:
 
 ```sh
-cargo run -q -p operation-contract-clap --example queue -- jobs enqueue --title "Write release notes"
+cargo run -q -p operation-contract --features clap --example queue -- jobs enqueue --title "Write release notes"
 ```
 
 Expected standard output:
@@ -53,7 +56,7 @@ socket, server process, or MCP runtime.
 To inspect the agent-facing MCP tool definitions without dispatching, run:
 
 ```sh
-cargo run -q -p operation-contract-clap --example queue -- --mcp-schema
+cargo run -q -p operation-contract --features clap --example queue -- --mcp-schema
 ```
 
 The printed JSON array contains a tool named `jobs` and its generated `inputSchema`.
@@ -72,7 +75,7 @@ The tutorial prints the metadata; it does not implement that adapter or an MCP s
 A caller cannot override the fixed field:
 
 ```sh
-cargo run -q -p operation-contract-clap --example queue -- jobs enqueue --title report --queue elsewhere
+cargo run -q -p operation-contract --features clap --example queue -- jobs enqueue --title report --queue elsewhere
 ```
 
 Clap rejects `--queue` with exit status `2`, before dispatch.
@@ -92,12 +95,11 @@ It does not maintain separate handwritten CLI arguments or MCP input schemas.
 
 ## Use the crates in an application
 
-For the `0.1` release line, the queue example uses these dependencies:
+For the `0.2` release line, the queue example uses these dependencies:
 
 ```toml
 [dependencies]
-operation-contract = "0.1"
-operation-contract-clap = "0.1"
+operation-contract = { version = "0.2", features = ["clap"] }
 clap = "4.5"
 futures = "0.3"
 schemars = "=1.2.3"
@@ -107,13 +109,28 @@ tarpc = { version = "=0.38.0", default-features = false, features = ["serde1"] }
 ts-rs = { version = "=12.0.1", features = ["serde-json-impl"] }
 ```
 
-Before the first registry release, use `path` entries for the two local crates instead.
-For example, use `operation-contract = { path = "../operation-contract/crates/operation-contract" }` from a sibling checkout.
+For local development, use
+`operation-contract = { path = "../operation-contract/crates/operation-contract", features = ["clap"] }`
+from a sibling checkout.
 The service macros require direct dependencies named `tarpc`, `serde`, `schemars`,
 and `ts-rs`, even though the core crate also depends on them.
 Keep their generator versions aligned with the core crate.
 The tutorial uses `futures` only to execute the local dispatch future.
-You can omit the Clap adapter when your application needs no CLI.
+Omit the `clap` feature and direct Clap dependency when your application needs no CLI.
+
+### Migrating from 0.1
+
+Remove `operation-contract-clap` from your dependencies.
+Upgrade `operation-contract` to `0.2` and enable its `clap` feature.
+Replace `operation_contract_clap::{Cli, Error, Invocation}` with
+`operation_contract::clap::{Cli, Error, Invocation}`.
+Keep a direct `clap` dependency when you use Clap's builders or errors.
+The adapter API and parsing behavior remain unchanged.
+
+The macro crate stays separate, with its core re-export intact.
+Continue using `#[operation_contract::service]`.
+The separate adapter crate has no 0.2 workspace package or compatibility shim.
+The published 0.1 crates remain available on crates.io for existing consumers.
 
 ## Projection is not authorization
 
@@ -135,7 +152,7 @@ For JavaScript clients, use a lossless JSON codec when numbers can exceed safe i
 ## Further reading
 
 - [Core crate guide](crates/operation-contract/README.md): service declarations, exposure rules, validation, generated APIs, and TypeScript contracts.
-- [Clap adapter guide](crates/operation-contract-clap/README.md): supported argument shapes, presentation metadata, JSON files, and parsing limits.
+- [Clap adapter guide](crates/operation-contract/CLAP.md): supported argument shapes, presentation metadata, JSON files, and parsing limits.
 - [Contributing](CONTRIBUTING.md): development and contribution guidance.
 
 ## License

@@ -8,7 +8,7 @@ Your application owns transport, scheduling, and authorization.
 
 ```toml
 [dependencies]
-operation-contract = "0.1"
+operation-contract = "0.2"
 schemars = "=1.2.3"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -31,6 +31,41 @@ The manifest version is `CONTRACT_VERSION`.
 Fingerprints also cover canonical schemas, projected schemas, and exposure policies.
 A fingerprint change does not grant runtime authority.
 Clients must reject a version or fingerprint mismatch before a mutation.
+
+## Optional Clap adapter
+
+Default features are empty. Default builds do not depend on Clap.
+Enable `clap` only when you need generated CLI commands:
+
+```toml
+operation-contract = { version = "0.2", features = ["clap"] }
+clap = "4.5"
+```
+
+The adapter lives at `operation_contract::clap`.
+Its [module guide](https://docs.rs/operation-contract/0.2.0/operation_contract/clap/)
+describes argument shapes, presentation metadata, JSON files, and parsing limits.
+The [queue tutorial](https://github.com/reyamira/operation-contract/blob/v0.2.0/crates/operation-contract/examples/queue.rs)
+shows local tarpc dispatch and MCP metadata.
+
+From this checkout, run:
+
+```sh
+cargo run -p operation-contract --features clap --example queue -- jobs enqueue --title report
+```
+
+### Migrating from 0.1
+
+Remove the `operation-contract-clap` dependency and enable the core `clap` feature.
+Replace `operation_contract_clap::{Cli, Error, Invocation}` imports with
+`operation_contract::clap::{Cli, Error, Invocation}`.
+Keep your direct `clap` dependency if you use Clap types.
+The adapter API and behavior remain unchanged.
+
+The macro crate remains separate and pinned to the core version.
+Continue using its re-export, `#[operation_contract::service]`.
+Published 0.1 crates remain available on crates.io.
+The 0.2 workspace does not include a separate adapter crate or compatibility shim.
 
 ## Independent consumer
 

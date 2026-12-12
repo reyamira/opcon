@@ -6,6 +6,10 @@
 //! preparing a call neither compiles schemas nor starts services. Exposure is a
 //! discovery and input contract, not runtime authorization.
 
+/// Clap command generation and parsing, available with the `clap` feature.
+#[cfg(feature = "clap")]
+pub mod clap;
+
 mod registry;
 mod schema;
 mod typescript;
