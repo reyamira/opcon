@@ -8,11 +8,33 @@
 
 **Operation Contract is a Rust library for keeping a CLI, MCP tools, and TypeScript clients in sync.** Declare an operation once. Choose what each interface exposes. Validate calls against the same Rust request before dispatch.
 
-[Quickstart](docs/queue.md) · [API reference](https://docs.rs/operation-contract/) · [For coding agents](#for-coding-agents) · [Migrating from 0.1](CHANGELOG.md#migrate-from-01)
+[Install](#install) · [Integrate one operation](docs/integrate.md) · [Queue quickstart](docs/queue.md) · [API reference](https://docs.rs/operation-contract/) · [For coding agents](#for-coding-agents) · [Upgrade from 0.1](CHANGELOG.md#migrate-from-01)
+
+## Install
+
+Operation Contract is a library, not a binary. With Rust 1.93 or later, run these commands in the package that declares your service. No repository checkout required.
+
+```sh
+cargo add operation-contract@0.2 'schemars@=1.2.3' 'ts-rs@=12.0.1'
+cargo add serde@1 --features derive
+cargo add serde_json --features arbitrary_precision
+cargo add 'tarpc@=0.38.0' --no-default-features --features serde1
+```
+
+The core crate re-exports `#[operation_contract::service]`. Its generated code uses the other crates directly. If your workspace already manages these dependencies, [check versions and features](crates/operation-contract/README.md#dependencies-and-versions) before changing them.
+
+**Optional CLI:** To generate Clap commands and attach them to your own command, also run:
+
+```sh
+cargo add operation-contract@0.2 --features clap
+cargo add clap@4.5
+```
+
+**Next:** [Run a contract test in your project](docs/integrate.md#prove-the-mapping). It needs no server or CLI feature.
 
 ## Try it in a checkout
 
-With Rust 1.93 or later, run the [queue example](crates/operation-contract/examples/queue.rs). No server or credentials required.
+If you cloned this repository, run the [queue example](crates/operation-contract/examples/queue.rs) from its root. No server or credentials required.
 
 ```sh
 cargo run -q -p operation-contract \
@@ -70,21 +92,16 @@ Terma lets agents operate live terminals and developers test terminal apps. Its 
 
 Terma keeps its existing positional CLI syntax. It generates TypeScript bindings for named sessions and the test driver, then checks them in CI.
 
-## Add it to a Rust project
-
-Start with the [dependency block for the service macro](crates/operation-contract/README.md#dependencies-and-versions). The core crate re-exports `#[operation_contract::service]`. Generated code also needs direct dependencies on `tarpc`, `serde`, `schemars`, and `ts-rs`.
-
-- **Building a CLI?** Enable the optional [`clap` feature](crates/operation-contract/CLAP.md). Default builds do not pull in Clap.
-- **Building an MCP adapter?** Use [`registry.tools(Surface::Mcp)`](docs/queue.md#inspect-the-mcp-tool) for discovery and `prepare` for calls.
-- **Generating TypeScript?** Use [`typescript_binding`](crates/operation-contract/README.md#validation-and-generation) for public schemas. Use `typescript()` for the underlying Rust wire types. Full-width integers require a lossless JSON codec.
-
 ## For coding agents
 
 Look for the same operation defined in a Rust handler, a command parser, a tool schema, or a client type. If those definitions keep drifting, start with one operation. A single-interface app with no duplicated rules may not need this library.
 
-1. Find the request, successful result, and existing public call shapes. Preserve the names clients already use.
-2. Declare shared fields once. Use [exposure rules](crates/operation-contract/README.md#providers-and-exposure) for intentional differences. Keep credentials and connection state in the adapter.
-3. Test one valid call per interface and one rejected override. Verify the rejected call never reaches the handler.
-4. Regenerate client types from the public schema. Check them in CI rather than editing generated files.
+Follow the [integration guide](docs/integrate.md) to migrate one operation at a time.
+
+1. Record the names, arguments, defaults, and results existing callers expect.
+2. Replace duplicate schemas and field mappings. Keep the handlers, transport, and permission checks.
+3. **Declare exposure explicitly.** Without a provider, the macro exposes operations to Rust, REPL, MCP, and JavaScript. CLI exposure is opt-in.
+4. Test a valid call and a rejected override on each interface. Confirm that rejected calls never reach the handler.
+5. Regenerate public client types and check them in CI. Remove the old definitions once the same callers pass.
 
 [Contributing](CONTRIBUTING.md) · [Release notes](CHANGELOG.md) · Licensed under [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), at your option.

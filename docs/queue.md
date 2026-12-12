@@ -1,5 +1,8 @@
 # Queue quickstart
 
+Adding the library to an existing service? Start with [the integration guide](integrate.md).
+This tutorial runs from the Operation Contract checkout.
+
 The [queue example](../crates/operation-contract/examples/queue.rs) declares one
 `enqueue` operation and exposes it as the `jobs` tool on MCP and CLI surfaces.
 Its Rust request contains `title` and `queue`, but the public caller supplies only `title`.

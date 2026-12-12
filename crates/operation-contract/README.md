@@ -6,12 +6,24 @@ Your application owns transport, scheduling, and authorization.
 
 ## Dependencies and versions
 
+Run these commands in the consuming Rust package to use the service macro:
+
+```sh
+cargo add operation-contract@0.2 'schemars@=1.2.3' 'ts-rs@=12.0.1'
+cargo add serde@1 --features derive
+cargo add serde_json --features arbitrary_precision
+cargo add 'tarpc@=0.38.0' --no-default-features --features serde1
+```
+
+The in-process example below also uses `cargo add futures@0.3` to run its handler.
+If you manage dependencies in a workspace, use these manifest entries instead:
+
 ```toml
 [dependencies]
 operation-contract = "0.2"
 schemars = "=1.2.3"
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+serde_json = { version = "1", features = ["arbitrary_precision"] }
 tarpc = { version = "=0.38.0", default-features = false, features = ["serde1"] }
 ts-rs = "=12.0.1"
 futures = "0.3" # Used by the in-process example below.
@@ -153,8 +165,8 @@ Applications can use `Surface::Named(String)` for other interfaces.
 An empty exposure list excludes the operation from every public surface.
 
 `fixed` binds canonical fields and rejects their explicit external supply.
-`renamed` maps external names to canonical names.
-`defaults` uses external names and fills omitted fields only.
+`rename(external, canonical)` maps a public name to a Rust request field.
+`default(field, value)` uses the external name and fills an omitted field only.
 An explicit null is not an omission.
 `fields` restricts external keys.
 Hidden required fields need fixed bindings or explicit defaults.
