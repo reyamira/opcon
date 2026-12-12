@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="architecture-title architecture-desc" viewBox="0 0 960 332" width="960" height="332" style="min-width:960px;display:block" id="architecture-root">
+  <title id="architecture-title">From a Rust service to three interfaces</title>
+  <desc id="architecture-desc">The registry uses Rust request and result types to generate CLI commands, MCP tool definitions, and TypeScript types.</desc>
+  <defs>
+      <style>#architecture-root { color: #141a1d; }
+      #architecture-root .diagram-container { width: 100%; overflow-x: auto; }
+      #architecture-root .name { font: 600 24px Geist, Inter, Arial, sans-serif; letter-spacing: -.5px; }
+      #architecture-root .note { font: 17px Geist, Inter, Arial, sans-serif; }
+      #architecture-root .code { font: 16px ui-monospace, 'DejaVu Sans Mono', monospace; }</style>
+    <marker id="architecture-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0 0L8 4 0 8Z" fill="#505b5c"/>
+    </marker>
+  </defs>
+  <rect width="960" height="332" rx="8" fill="#f8f3e8"/>
+  <g fill="none" stroke="#505b5c" stroke-width="2" marker-end="url(#architecture-arrow)">
+    <path d="M248 164H314"/>
+    <path d="M568 136H600Q608 136 608 128V72Q608 64 616 64H666"/>
+    <path d="M568 164H666"/>
+    <path d="M568 192H600Q608 192 608 200V256Q608 264 616 264H666"/>
+  </g>
+  <g text-anchor="middle">
+    <rect x="28" y="108" width="220" height="112" rx="8" fill="#fffdf7" stroke="#a19f95"/>
+    <text class="name" x="138" y="158" fill="#141a1d">Rust service</text>
+    <text class="note" x="138" y="188" fill="#485252">Request + result</text>
+    <rect x="316" y="108" width="252" height="112" rx="8" fill="#141a1d"/>
+    <text class="name" x="442" y="158" fill="#ff9159">Contract registry</text>
+    <text class="note" x="442" y="188" fill="#f8f3e8">Schemas + exposure rules</text>
+  </g>
+  <g fill="#141a1d" class="name">
+    <text x="688" y="60">CLI commands</text>
+    <text x="688" y="160">MCP tool definitions</text>
+    <text x="688" y="260">TypeScript types</text>
+  </g>
+  <g fill="#485252" class="code">
+    <text x="688" y="86">clap::Cli</text>
+    <text x="688" y="186">tools(Surface::Mcp)</text>
+    <text x="688" y="286">typescript_binding</text>
+  </g>
+  <path d="M688 114H928M688 214H928" fill="none" stroke="#cdc8bb"/>
+</svg>

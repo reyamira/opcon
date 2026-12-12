@@ -1,15 +1,56 @@
 # Contributing to Operation Contract
 
+## Start here
+
+Read the [project overview](README.md), [core guide](crates/operation-contract/README.md), and [Clap guide](crates/operation-contract/CLAP.md).
+See the [changelog](CHANGELOG.md) for version changes and migration steps.
+
 Use Rust 1.93 or later. Run the release checks with current stable Rust, rustfmt, and Clippy.
 The generated TypeScript check also needs Node.js and npm.
+Run commands from the repository root.
 
-## Making a change
+Start with the [queue quickstart](docs/queue.md):
 
-- Change service expansion in `operation-contract-macros`, validation and bindings in `operation-contract`, and command parsing in `operation-contract/src/clap`.
+```sh
+cargo run -p operation-contract --features clap --example queue -- jobs enqueue --title report
+```
+
+It shows CLI parsing, MCP metadata, request preparation, and local tarpc dispatch without a server.
+
+## Find the change owner
+
+| Area | Implementation | Examples or tests |
+| --- | --- | --- |
+| Service expansion | [Macro crate](crates/operation-contract-macros/src/lib.rs) | [Service consumer](crates/operation-contract/tests/counter.rs) |
+| Exposure rules and validation | [Registry](crates/operation-contract/src/registry.rs), [schema validation](crates/operation-contract/src/schema.rs) | [Registry tests](crates/operation-contract/tests/registry.rs) |
+| TypeScript bindings | [TypeScript generator](crates/operation-contract/src/typescript.rs) | [Type boundary example](crates/operation-contract/examples/type_boundary.rs) |
+| CLI parsing | [Clap adapter](crates/operation-contract/src/clap) | [Consumer tests](crates/operation-contract/tests/clap_consumer.rs), [argument source tests](crates/operation-contract/tests/clap_sources.rs) |
+| CI and publishing | [CI workflow](.github/workflows/ci.yml), [release workflow](.github/workflows/release.yml) | [Release procedure](#preparing-a-release) |
+
+## Report drift
+
+Use synthetic inputs in issues and examples. Do not include credentials or private payloads.
+For disagreements between surfaces or generated output, include:
+
+- A minimal service declaration, request types, and exposure rules.
+- Crate versions, Rust version, enabled features, and the exact command or arguments.
+- Expected behavior and actual output, including the relevant schema, CLI error, prepared request, or TypeScript declaration.
+- Contract versions and fingerprints if the mismatch involves a generated client.
+- Whether a rejected request reached the handler.
+
+Keep the example small enough to identify which rule differs between the CLI, MCP schema, canonical request, or TypeScript client.
+
+## Make a change
+
 - Keep file access, transport, authorization, and application state in the consuming application.
 - For a change to a public argument, test one accepted call and one invalid call. Check that rejected requests cannot reach the handler.
 - When revising generated output, check the public schemas, TypeScript declarations, and contract fingerprints. Document incompatible changes before releasing them.
-- Use synthetic inputs in issues and examples. Do not include credentials or private payloads.
+
+In a pull request, explain the drift or behavior change, its cause, and the affected surfaces.
+Include reproduction steps, the checks you ran, and any compatibility impact.
+Link the issue when one exists.
+
+## Run checks
 
 Run the affected package's tests with `cargo test -p <package>`.
 For adapter changes, run `cargo test -p operation-contract --features clap --test clap_consumer --test clap_sources`.

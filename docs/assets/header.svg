@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 304" width="1280" height="304" role="img" aria-labelledby="header-title header-desc">
+  <title id="header-title">Operation Contract</title>
+  <desc id="header-desc">Define once. Expose everywhere. One orange diamond opens into three aligned layers.</desc>
+  <defs>
+    <pattern id="lattice" x="1048" y="48" width="112" height="56" patternUnits="userSpaceOnUse">
+      <path d="M0 0 112 56M0 56 112 0" stroke="#49504f" stroke-width="1" fill="none"/>
+      <circle cx="56" cy="28" r="2" fill="#737b73"/>
+    </pattern>
+    <linearGradient id="fade"><stop stop-color="#141a1d"/><stop offset="1" stop-color="#141a1d" stop-opacity="0"/></linearGradient>
+    <path id="cross" d="M-6 0H6M0-6V6" stroke="#ff9159" stroke-width="2"/>
+  </defs>
+  <rect width="1280" height="304" rx="20" fill="#141a1d"/>
+  <clipPath id="bounds"><rect width="1280" height="304" rx="20"/></clipPath>
+  <g clip-path="url(#bounds)">
+    <path d="M670 0H1280V304H670Z" fill="url(#lattice)" opacity=".66"/>
+    <path d="M668 0H940V304H668Z" fill="url(#fade)"/>
+    <g fill="none" stroke="#ff8747" stroke-width="1.4">
+      <path d="M760 192 1048 48 1336 192M760 112 1048 256 1336 112" opacity=".55"/>
+      <path d="M936 -8V312M1160 -8V312M1048 -8V312" stroke-dasharray="3 7" opacity=".54"/>
+    </g>
+    <use href="#cross" x="824" y="160"/><use href="#cross" x="1272" y="160"/>
+    <use href="#cross" x="936" y="104"/><use href="#cross" x="1160" y="104"/>
+    <use href="#cross" x="936" y="200"/><use href="#cross" x="1160" y="200"/>
+    <g transform="translate(1048 152)" stroke="#141a1d" stroke-width="8" stroke-linejoin="round" paint-order="stroke">
+      <path d="M-112 16 0 72 112 16V48L0 104 -112 48Z" fill="#f8f3e8"/>
+      <path d="M-112 -32 0 24 112 -32V0L0 56 -112 0Z" fill="#f8f3e8"/>
+      <path d="M0-104 112-48 0 8-112-48Z M0-68-40-48 0-28 40-48Z" fill="#ff7940" fill-rule="evenodd"/>
+      <path d="M0 24 112-32V0L0 56ZM0 72 112 16V48L0 104Z" stroke="none" fill="#c4bfb5"/>
+    </g>
+  </g>
+  <g font-family="Geist, Inter, Arial, sans-serif">
+    <text x="62" y="148" font-weight="650" font-size="80" letter-spacing="-3.6" fill="#f8f3e8">Operation Contract</text>
+    <text x="66" y="212" font-size="36" font-weight="450" letter-spacing="-.8" fill="#f8f3e8">Define once.<tspan fill="#ff9159"> Expose everywhere.</tspan></text>
+  </g>
+</svg>
