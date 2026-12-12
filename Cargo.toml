@@ -1,0 +1,7 @@
+[workspace]
+members = [
+    "crates/operation-contract",
+    "crates/operation-contract-macros",
+    "crates/operation-contract-clap",
+]
+resolver = "3"

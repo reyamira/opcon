@@ -1,0 +1,11 @@
+[package]
+name = "operation-contract-clap"
+version = "0.1.0"
+edition = "2024"
+description = "Clap commands and pending invocations from operation-contract CLI projections"
+
+[dependencies]
+operation-contract = { path = "../operation-contract" }
+clap = { version = "4.5", features = ["string"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["arbitrary_precision"] }
