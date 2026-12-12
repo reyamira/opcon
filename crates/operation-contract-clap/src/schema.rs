@@ -251,13 +251,13 @@ pub(crate) fn annotation<'a>(
         if let Some(value) = schema.get(key) {
             return Ok(Some(value));
         }
-        if let Some(reference) = schema.get("$ref").and_then(Value::as_str) {
-            if seen.insert(reference.into()) {
-                let found = find(resolve(root, reference)?, root, key, seen)?;
-                seen.remove(reference);
-                if found.is_some() {
-                    return Ok(found);
-                }
+        if let Some(reference) = schema.get("$ref").and_then(Value::as_str)
+            && seen.insert(reference.into())
+        {
+            let found = find(resolve(root, reference)?, root, key, seen)?;
+            seen.remove(reference);
+            if found.is_some() {
+                return Ok(found);
             }
         }
         if let Some(branches) = schema.get("allOf").and_then(Value::as_array) {

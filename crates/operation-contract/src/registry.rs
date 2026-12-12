@@ -165,20 +165,20 @@ impl Registry {
             if definition.get("name").and_then(Value::as_str) != Some(&operation.name) {
                 return Err(ContractError::invalid_definition());
             }
-            if let Some(value) = definition.get("description") {
-                if !value.is_string() {
-                    return Err(ContractError::invalid_definition());
-                }
+            if let Some(value) = definition.get("description")
+                && !value.is_string()
+            {
+                return Err(ContractError::invalid_definition());
             }
-            if let Some(value) = definition.get("readOnly") {
-                if !value.is_boolean() {
-                    return Err(ContractError::invalid_definition());
-                }
+            if let Some(value) = definition.get("readOnly")
+                && !value.is_boolean()
+            {
+                return Err(ContractError::invalid_definition());
             }
-            if let Some(value) = definition.get("toolDescription") {
-                if !value.is_string() {
-                    return Err(ContractError::invalid_definition());
-                }
+            if let Some(value) = definition.get("toolDescription")
+                && !value.is_string()
+            {
+                return Err(ContractError::invalid_definition());
             }
             let schema = definition
                 .get("inputSchema")
@@ -750,15 +750,15 @@ fn collect_properties<'a>(
     if let Some(map) = schema.get("properties").and_then(Value::as_object) {
         properties.extend(map.iter().map(|(k, v)| (k.clone(), v)));
     }
-    if let Some(reference) = schema.get("$ref").and_then(Value::as_str) {
-        if seen.insert(reference.into()) {
-            collect_properties(
-                crate::schema::resolve(root, reference)?,
-                root,
-                seen,
-                properties,
-            )?;
-        }
+    if let Some(reference) = schema.get("$ref").and_then(Value::as_str)
+        && seen.insert(reference.into())
+    {
+        collect_properties(
+            crate::schema::resolve(root, reference)?,
+            root,
+            seen,
+            properties,
+        )?;
     }
     for key in ["allOf", "anyOf", "oneOf"] {
         if let Some(branches) = schema.get(key).and_then(Value::as_array) {
@@ -841,10 +841,10 @@ fn project(
             if exposure.fixed.contains_key(&field) || hidden {
                 continue;
             }
-            if let Some(default) = exposure.defaults.get(name) {
-                if let Some(property) = property.as_object_mut() {
-                    property.insert("default".into(), default.clone());
-                }
+            if let Some(default) = exposure.defaults.get(name)
+                && let Some(property) = property.as_object_mut()
+            {
+                property.insert("default".into(), default.clone());
             }
             external.insert(name.into(), property);
         }
@@ -1044,15 +1044,15 @@ fn check_required_bindings(
             }
         }
     }
-    if let Some(reference) = schema.get("$ref").and_then(Value::as_str) {
-        if seen.insert(reference.into()) {
-            check_required_bindings(
-                crate::schema::resolve(root, reference)?,
-                root,
-                exposure,
-                seen,
-            )?;
-        }
+    if let Some(reference) = schema.get("$ref").and_then(Value::as_str)
+        && seen.insert(reference.into())
+    {
+        check_required_bindings(
+            crate::schema::resolve(root, reference)?,
+            root,
+            exposure,
+            seen,
+        )?;
     }
     if let Some(branches) = schema.get("allOf").and_then(Value::as_array) {
         for branch in branches {

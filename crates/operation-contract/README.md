@@ -1,10 +1,21 @@
 # operation-contract
 
 This crate generates interface contracts from one tarpc service declaration.
-It has no desktop dependency and starts no services.
-It does not add a transport or an RPC scheduler.
+It validates public arguments and prepares typed requests without starting a service.
+Your application owns transport, scheduling, and authorization.
 
 ## Dependencies and versions
+
+```toml
+[dependencies]
+operation-contract = "0.1"
+schemars = "=1.2.3"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tarpc = { version = "=0.38.0", default-features = false, features = ["serde1"] }
+ts-rs = "=12.0.1"
+futures = "0.3" # Used by the in-process example below.
+```
 
 The service macro delegates service generation and dispatch to tarpc 0.38.0.
 It derives Schemars 1.2.3 and ts-rs 12.0.1 on tarpc's actual request and response enums.

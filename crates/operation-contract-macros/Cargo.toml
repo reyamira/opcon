@@ -1,7 +1,13 @@
 [package]
 name = "operation-contract-macros"
-version = "0.1.0"
-edition = "2024"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+readme = "README.md"
+keywords = ["rpc", "tarpc", "proc-macro"]
+categories = ["development-tools::procedural-macro-helpers"]
 description = "One service declaration for tarpc and operation-contract projections"
 
 [lib]

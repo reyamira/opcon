@@ -204,16 +204,25 @@ fn flat_tagged_enum_tools_advertise_object_arguments_and_preserve_actions() {
     .unwrap();
     let tools = registry.tools(Surface::Mcp);
     assert_eq!(tools[0]["inputSchema"]["type"], "object");
-    assert_eq!(registry.definition("lookup").unwrap()["inputSchema"], schema);
+    assert_eq!(
+        registry.definition("lookup").unwrap()["inputSchema"],
+        schema
+    );
     assert_eq!(registry.operations(Surface::Mcp)[0]["inputSchema"], schema);
     let advertised = operation_contract::SchemaValidator::new(&tools[0]["inputSchema"]).unwrap();
     for (arguments, expected) in [
         (json!({"action":"list"}), Lookup::List {}),
-        (json!({"action":"inspect","id":7}), Lookup::Inspect { id: 7 }),
+        (
+            json!({"action":"inspect","id":7}),
+            Lookup::Inspect { id: 7 },
+        ),
     ] {
         assert!(advertised.is_valid(&arguments));
         let call = registry.prepare(Surface::Mcp, "lookup", arguments).unwrap();
-        assert_eq!(serde_json::from_value::<Lookup>(call.request).unwrap(), expected);
+        assert_eq!(
+            serde_json::from_value::<Lookup>(call.request).unwrap(),
+            expected
+        );
     }
     for arguments in [
         json!({}),
@@ -257,7 +266,8 @@ fn tool_envelopes_intersect_object_type_without_changing_canonical_schemas() {
         let tools = registry.tools(Surface::Mcp);
         assert_eq!(tools[0]["inputSchema"]["type"], "object");
         assert_eq!(registry.definition("value").unwrap()["inputSchema"], schema);
-        let advertised = operation_contract::SchemaValidator::new(&tools[0]["inputSchema"]).unwrap();
+        let advertised =
+            operation_contract::SchemaValidator::new(&tools[0]["inputSchema"]).unwrap();
         for arguments in [
             json!(null),
             json!(false),
@@ -270,7 +280,10 @@ fn tool_envelopes_intersect_object_type_without_changing_canonical_schemas() {
             json!({"child":{"child":null}}),
         ] {
             let valid = canonical.is_valid(&arguments);
-            assert_eq!(registry.validate_canonical("value", &arguments).is_ok(), valid);
+            assert_eq!(
+                registry.validate_canonical("value", &arguments).is_ok(),
+                valid
+            );
             let valid_tool = arguments.is_object() && valid;
             assert_eq!(advertised.is_valid(&arguments), valid_tool);
             assert_eq!(

@@ -1,7 +1,18 @@
 # operation-contract-clap
 
 Build Clap commands from an existing `operation-contract::Registry` and its
-`Surface::Cli` projections. This crate does not depend on dsktp.
+`Surface::Cli` projections. The application retains ownership of file access and execution.
+
+## Dependencies
+
+```toml
+[dependencies]
+operation-contract = "0.1"
+operation-contract-clap = "0.1"
+clap = "4.5"
+```
+
+If you also declare a service, include the [service macro dependencies](https://docs.rs/operation-contract/#dependencies-and-versions).
 
 ## API
 

@@ -28,19 +28,18 @@ fn main() -> Result<(), operation_contract::ContractError> {
     print!("{}", TypeScript::new().finish()?);
     print!("{}", typescript_binding("Inventory", &schema)?);
     print!(
-        "{}",
         r#"
 type Assert<T extends true> = T;
 type Assignable<A, B> = [A] extends [B] ? true : false;
 type Not<T extends boolean> = T extends true ? false : true;
 type NestedOpenInventory = Assert<Assignable<Inventory, JsonValue>>;
-type ObjectOmission = Assert<Assignable<{ nested: { omitted: undefined } }, JsonValue>>;
-type ArrayObjectOmission = Assert<Assignable<{ optional?: string }[], JsonValue>>;
+type ObjectOmission = Assert<Assignable<{{ nested: {{ omitted: undefined }} }}, JsonValue>>;
+type ArrayObjectOmission = Assert<Assignable<{{ optional?: string }}[], JsonValue>>;
 type RootUndefinedRefusal = Assert<Not<Assignable<undefined, JsonValue>>>;
 type ArrayUndefinedRefusal = Assert<Not<Assignable<undefined[], JsonValue>>>;
 type MixedArrayUndefinedRefusal = Assert<Not<Assignable<(string | undefined)[], JsonValue>>>;
-type NestedArrayUndefinedRefusal = Assert<Not<Assignable<{ values: undefined[] }, JsonValue>>>;
-const inventory: Inventory = { value: { pages: [{ title: "Page", omitted: undefined }] } };
+type NestedArrayUndefinedRefusal = Assert<Not<Assignable<{{ values: undefined[] }}, JsonValue>>>;
+const inventory: Inventory = {{ value: {{ pages: [{{ title: "Page", omitted: undefined }}] }} }};
 const wire: JsonValue = inventory;
 void wire;
 "#

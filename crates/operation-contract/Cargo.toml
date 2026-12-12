@@ -1,18 +1,24 @@
 [package]
 name = "operation-contract"
-version = "0.1.0"
-edition = "2024"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+readme = "README.md"
+keywords = ["rpc", "tarpc", "mcp", "json-schema", "typescript"]
+categories = ["api-bindings", "development-tools"]
 description = "Offline operation contracts projected from one tarpc service declaration"
 
 [dependencies]
-operation-contract-macros = { path = "../operation-contract-macros" }
-serde = { version = "1", features = ["derive"] }
-serde_json = { version = "1", features = ["arbitrary_precision"] }
-schemars = "=1.2.3"
-ts-rs = { version = "=12.0.1", features = ["serde-json-impl"] }
-tarpc = { version = "=0.38.0", default-features = false, features = ["serde1"] }
+operation-contract-macros.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+schemars.workspace = true
+ts-rs.workspace = true
+tarpc.workspace = true
 jsonschema = { version = "=0.65.0", default-features = false, features = ["arbitrary-precision"] }
 sha2 = "0.10"
 
 [dev-dependencies]
-futures = "0.3"
+futures.workspace = true

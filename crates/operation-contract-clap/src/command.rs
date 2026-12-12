@@ -236,14 +236,13 @@ impl Operation {
         let mut arguments = Map::new();
         let mut json_files = Vec::new();
         for field in &self.fields {
-            if let Some(file_id) = &field.file_id {
-                if let Some(path) = matches
+            if let Some(file_id) = &field.file_id
+                && let Some(path) = matches
                     .try_get_one::<PathBuf>(file_id)
                     .map_err(|_| invalid_matches())?
-                {
-                    json_files.push((field.name.clone(), path.clone()));
-                    continue;
-                }
+            {
+                json_files.push((field.name.clone(), path.clone()));
+                continue;
             }
             if field.flag {
                 let value = matches

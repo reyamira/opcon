@@ -1,0 +1,59 @@
+name: Publish crates
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Confirm the release version without the v prefix
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: crates-io-release
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    if: github.repository == 'reyamira/operation-contract' && github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Require the selected tag, confirmed version and workspace to agree
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          test "$GITHUB_REF_NAME" = "v$VERSION"
+          git merge-base --is-ancestor HEAD origin/main
+          cargo metadata --locked --no-deps --format-version 1 | jq -e --arg version "$VERSION" '
+            ([.packages[].name] | sort) == ["operation-contract", "operation-contract-clap", "operation-contract-macros"]
+            and all(.packages[]; .version == $version)'
+
+  verify:
+    needs: preflight
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    needs: verify
+    runs-on: ubuntu-latest
+    environment: crates-io
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
+        with:
+          toolchain: stable
+      - id: auth
+        uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1
+      - run: cargo publish --workspace --locked --registry crates-io
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
