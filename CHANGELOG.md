@@ -21,7 +21,7 @@ Without a CLI, omit `features = ["clap"]`. Keep the other required dependencies 
 See the [dependency guide](crates/opcon/README.md#dependencies-and-versions) for versions and features.
 For workspace commands, use `-p opcon` and `--features opcon/clap` instead of the old package name.
 
-The repository remains [reyamira/operation-contract](https://github.com/reyamira/operation-contract).
+The repository is now [reyamira/opcon](https://github.com/reyamira/opcon).
 Existing tags and the published 0.1–0.2 packages retain their original names.
 
 ## 0.2.0 (released)
@@ -69,16 +69,16 @@ Without a CLI, use `operation-contract = "0.2"` without the `clap` feature or a 
 Continue using `#[operation_contract::service]`; the core still re-exports the macro.
 If you depend directly on `operation-contract-macros`, match its version to the core version.
 Service declarations still need direct dependencies named `tarpc`, `serde`, `schemars`, and `ts-rs`.
-See the [0.2.0 core dependency guide](https://github.com/reyamira/operation-contract/blob/v0.2.0/crates/operation-contract/README.md#dependencies-and-versions) for generator versions and features.
+See the [0.2.0 core dependency guide](https://github.com/reyamira/opcon/blob/v0.2.0/crates/operation-contract/README.md#dependencies-and-versions) for generator versions and features.
 
 For workspace scripts, remove references to the old adapter package.
 Run its tests through the core package with `--features clap`.
 Publish only the macro and core packages, in that order; see the [release procedure](CONTRIBUTING.md#preparing-a-release).
 The published 0.1 packages remain available on crates.io.
 
-See the [0.2.0 Clap guide](https://github.com/reyamira/operation-contract/blob/v0.2.0/crates/operation-contract/CLAP.md) and [queue example](https://github.com/reyamira/operation-contract/blob/v0.2.0/crates/operation-contract/examples/queue.rs) for that release's usage.
+See the [0.2.0 Clap guide](https://github.com/reyamira/opcon/blob/v0.2.0/crates/operation-contract/CLAP.md) and [queue example](https://github.com/reyamira/opcon/blob/v0.2.0/crates/operation-contract/examples/queue.rs) for that release's usage.
 
 ## 0.1.0 (released)
 
 Initial publication of the core, service macro, and separate Clap adapter crates.
-See the [v0.1.0 tag](https://github.com/reyamira/operation-contract/tree/v0.1.0).
+See the [v0.1.0 tag](https://github.com/reyamira/opcon/tree/v0.1.0).

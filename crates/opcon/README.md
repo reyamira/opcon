@@ -58,7 +58,7 @@ clap = "4.5"
 With Cargo, run `cargo add opcon@0.3 --features clap` and `cargo add clap@4.5`.
 The adapter lives at `opcon::clap`.
 The [Clap module guide](https://docs.rs/opcon/0.3.0/opcon/clap/) describes argument shapes, presentation metadata, JSON files, and parsing limits.
-The [queue tutorial](https://github.com/reyamira/operation-contract/blob/v0.3.0/crates/opcon/examples/queue.rs) shows local tarpc dispatch and MCP metadata.
+The [queue tutorial](https://github.com/reyamira/opcon/blob/v0.3.0/crates/opcon/examples/queue.rs) shows local tarpc dispatch and MCP metadata.
 
 From this checkout, run:
 

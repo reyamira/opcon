@@ -70,7 +70,7 @@ npm exec --yes --package=typescript@6.0.3 -- tsc --strict --noEmit --target esne
 
 CI must check default features and `opcon/clap` on stable Rust and the minimum supported Rust version.
 Keep the generated TypeScript check, package dry runs, and default dependency guard in CI.
-Use package names `opcon` and `opcon-macros`, not the repository name, in Cargo commands and release preflight checks.
+Use the package names `opcon` and `opcon-macros` in Cargo commands and release preflight checks.
 
 Default builds must not activate Clap, including normal and build dependencies:
 
@@ -94,7 +94,7 @@ Unless explicitly stated otherwise, contributions are dual-licensed under MIT or
 Keep `workspace.package.version` and the exact `opcon-macros` dependency version in the root `Cargo.toml` in sync.
 For 0.3.0, the macro dependency must use `version = "=0.3.0"` alongside its local path.
 The workspace contains only `opcon` and `opcon-macros`, under `crates/opcon` and `crates/opcon-macros`.
-Keep the repository URL `https://github.com/reyamira/operation-contract`; the repository and previous tags retain their names.
+Both packages must use the repository URL `https://github.com/reyamira/opcon`.
 Keep the exact `schemars`, `tarpc`, and `ts-rs` version requirements from the [dependency guide](crates/opcon/README.md#dependencies-and-versions).
 Refresh `Cargo.lock` and review the dependency changes. Keep `--locked` in release and CI commands.
 Run the following checks from a clean checkout of the release commit:
@@ -121,7 +121,7 @@ Do not republish or remove them, and do not publish a compatibility adapter pack
 
 ### First publication of the new names
 
-The first `opcon` and `opcon-macros` publications require separate registry setup, even though the repository is unchanged.
+The first `opcon` and `opcon-macros` publications require separate registry setup.
 Confirm name availability and obtain a crates.io API token with permission to create both packages.
 After release approval, publish `opcon-macros` before `opcon`, using the reviewed tag and the same version:
 
@@ -137,7 +137,7 @@ After the first uploads, configure trusted publishing for both new packages befo
 ### Subsequent releases
 
 Configure a protected GitHub environment called `crates-io` with required reviewers and release-tag restrictions. Protect the `v*` tags against changes.
-For `opcon` and `opcon-macros`, register `reyamira/operation-contract`, `release.yml`, and the `crates-io` environment as the trusted publisher.
+For `opcon` and `opcon-macros`, register `reyamira/opcon`, `release.yml`, and the `crates-io` environment as the trusted publisher.
 
 Before dispatch, confirm that release preflight requires exactly `opcon` and `opcon-macros`, matching versions, and the exact macro dependency pin.
 Confirm that CI covers default features and `opcon/clap`, with package dry runs and the default dependency guard.

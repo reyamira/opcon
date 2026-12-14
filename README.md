@@ -3,7 +3,7 @@
 <p align="center">
   <a href="https://crates.io/crates/opcon"><img alt="OpCon on crates.io" src="https://img.shields.io/crates/v/opcon?label=crates.io&amp;color=c55220"></a>
   <a href="https://docs.rs/opcon/"><img alt="API documentation" src="https://docs.rs/opcon/badge.svg"></a>
-  <a href="https://github.com/reyamira/operation-contract/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/reyamira/operation-contract/actions/workflows/ci.yml/badge.svg?branch=main"></a>
+  <a href="https://github.com/reyamira/opcon/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/reyamira/opcon/actions/workflows/ci.yml/badge.svg?branch=main"></a>
 </p>
 
 **OpCon keeps CLI commands, MCP tools, and TypeScript clients in sync with one Rust operation contract.** Declare an operation once. Choose what each interface exposes. Validate calls against the same Rust request before dispatch.
