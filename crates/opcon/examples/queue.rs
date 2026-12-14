@@ -6,7 +6,7 @@
 //! Inspect the agent-facing tool definitions without dispatching:
 //! cargo run -q -p opcon --features clap --example queue -- --mcp-schema
 //!
-//! This example uses local tarpc Serve dispatch. It starts no server or transport.
+//! This example dispatches synchronously without a server or transport.
 
 use std::{error::Error, fmt};
 
@@ -15,10 +15,8 @@ use opcon::{ContractError, Exposure, Surface, clap::Cli};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use tarpc::server::Serve;
-use ts_rs::TS;
 
-#[derive(Debug, Serialize, Deserialize, JsonSchema, TS)]
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 struct Enqueue {
     /// A short description of the work.
@@ -28,13 +26,13 @@ struct Enqueue {
     queue: String,
 }
 
-#[derive(Debug, Serialize, Deserialize, JsonSchema, TS)]
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
 struct Enqueued {
     position: usize,
     queue: String,
 }
 
-#[derive(Debug, Serialize, Deserialize, JsonSchema, TS)]
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
 struct Failure {
     code: String,
 }
@@ -64,22 +62,18 @@ fn exposures(_: &str, _: &Value) -> Vec<Exposure> {
         .collect()
 }
 
-#[opcon::service]
+#[opcon::service(typescript = false)]
 trait JobQueue {
     /// Add a job to the local queue.
     #[operation(exposures = exposures)]
-    async fn enqueue(request: Enqueue) -> Result<Enqueued, Failure>;
+    fn enqueue(request: Enqueue) -> Result<Enqueued, Failure>;
 }
 
 #[derive(Default)]
 struct LocalQueue(Vec<String>);
 
-impl JobQueue for &mut LocalQueue {
-    async fn enqueue(
-        self,
-        _: tarpc::context::Context,
-        request: Enqueue,
-    ) -> Result<Enqueued, Failure> {
+impl JobQueueSync for LocalQueue {
+    fn enqueue(&mut self, request: Enqueue) -> Result<Enqueued, Failure> {
         self.0.push(request.title);
         Ok(Enqueued {
             position: self.0.len(),
@@ -119,13 +113,9 @@ fn main() -> Result<(), Box<dyn Error>> {
     let request = JobQueueContract::prepare(Surface::Cli, &invocation.tool, invocation.arguments)?;
 
     // Preparation validates public inputs, inserts the fixed queue, validates the
-    // canonical request, and decodes the actual generated tarpc request enum.
+    // canonical request, and decodes it into the typed request enum.
     let mut local = LocalQueue::default();
-    let response = futures::executor::block_on(
-        (&mut local)
-            .serve()
-            .serve(tarpc::context::current(), request),
-    )?;
+    let response = JobQueueContract::dispatch_sync(&mut local, request);
     let result = JobQueueContract::into_result(response)?;
     println!("{}", serde_json::to_string(&result)?);
     Ok(())

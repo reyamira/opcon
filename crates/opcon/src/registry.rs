@@ -101,7 +101,7 @@ impl Operation {
 /// Canonical, validated data awaiting generated request decoding.
 ///
 /// Decode validates the canonical shape again before constructing the real
-/// generated tarpc request. Surface authorization belongs to `prepare`.
+/// generated request. Surface exposure checks belong to `prepare`.
 #[derive(Clone, Debug)]
 pub struct PreparedCall {
     pub operation: String,

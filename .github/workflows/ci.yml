@@ -14,7 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        features: ["", "opcon/clap"]
+        cargo_args: ["", "--all-features"]
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -24,32 +24,60 @@ jobs:
           toolchain: stable
           components: rustfmt, clippy
       - run: cargo fmt --all -- --check
-      - name: Require Clap-free default dependencies
-        if: matrix.features == ''
+      - name: Require minimal default dependencies
+        if: matrix.cargo_args == ''
         run: |
           cargo tree --workspace --locked --edges normal,build --prefix none --format '{p}' > "$RUNNER_TEMP/default-dependencies.txt"
-          if grep -Eq '^clap([_ -]|$)' "$RUNNER_TEMP/default-dependencies.txt"; then
-            echo "Default builds must not depend on Clap" >&2
+          if grep -Eq '^(clap|tarpc|ts-rs|tokio)([_ -]|$)' "$RUNNER_TEMP/default-dependencies.txt"; then
+            echo "Default builds must not depend on Clap, tarpc, ts-rs, or tokio" >&2
             exit 1
           fi
-      - run: cargo clippy --workspace --all-targets --locked --features '${{ matrix.features }}' -- -D warnings
-      - run: cargo test --workspace --locked --features '${{ matrix.features }}'
-      - run: cargo doc --workspace --no-deps --locked --features '${{ matrix.features }}'
+      - name: Build the minimal library without development dependencies
+        if: matrix.cargo_args == ''
+        run: cargo check -p opcon --lib --locked --no-default-features
+      - run: cargo clippy --workspace --all-targets --locked ${{ matrix.cargo_args }} -- -D warnings
+      - run: cargo test --workspace --locked ${{ matrix.cargo_args }}
+      - run: cargo doc --workspace --no-deps --locked ${{ matrix.cargo_args }}
         env:
           RUSTDOCFLAGS: -D warnings
       - name: Check the generated TypeScript boundary
-        if: matrix.features == ''
+        if: matrix.cargo_args == ''
         run: |
-          cargo run --locked -p opcon --example type_boundary > "$RUNNER_TEMP/contract.ts"
+          cargo run --locked -p opcon --features typescript --example type_boundary > "$RUNNER_TEMP/contract.ts"
           npm exec --yes --package=typescript@6.0.3 -- tsc --strict --noEmit --target esnext "$RUNNER_TEMP/contract.ts"
       - name: Verify registry packages together without uploading
-        run: cargo publish --workspace --locked --features '${{ matrix.features }}' --registry crates-io --dry-run
+        run: cargo publish --workspace --locked ${{ matrix.cargo_args }} --registry crates-io --dry-run
+
+  feature-boundaries:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        features: ["tarpc", "typescript", "clap"]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
+        with:
+          toolchain: stable
+      - name: Require runtime-free local contract dependencies
+        if: matrix.features == 'clap'
+        run: |
+          cargo tree -p opcon --locked --no-default-features --features '${{ matrix.features }}' --edges normal,build --prefix none --format '{p}' > "$RUNNER_TEMP/local-dependencies.txt"
+          if grep -Eq '^(tarpc|ts-rs|tokio)([_ -]|$)' "$RUNNER_TEMP/local-dependencies.txt"; then
+            echo "Local contracts must not depend on tarpc, ts-rs, or tokio" >&2
+            exit 1
+          fi
+      - run: cargo test -p opcon --lib --tests --locked --no-default-features --features '${{ matrix.features }}'
+      - name: Check the Clap-only synchronous queue
+        if: matrix.features == 'clap'
+        run: cargo check -p opcon --example queue --locked --no-default-features --features clap
 
   minimum-rust:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        features: ["", "opcon/clap"]
+        cargo_args: ["", "--all-features"]
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -57,4 +85,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
         with:
           toolchain: '1.93.0'
-      - run: cargo check --workspace --all-targets --locked --features '${{ matrix.features }}'
+      - run: cargo check --workspace --all-targets --locked ${{ matrix.cargo_args }}
+      - name: Check the minimal library on minimum Rust
+        if: matrix.cargo_args == ''
+        run: cargo check -p opcon --lib --locked --no-default-features

@@ -13,6 +13,11 @@ description = "Service declaration macro for OpCon and tarpc"
 [lib]
 proc-macro = true
 
+[features]
+default = []
+tarpc = []
+typescript = []
+
 [dependencies]
 proc-macro2 = "1"
 quote = "1"

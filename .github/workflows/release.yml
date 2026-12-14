@@ -37,11 +37,18 @@ jobs:
             ([.packages[].name] | sort) == ["opcon", "opcon-macros"]
             and all(.packages[]; .version == $version)
             and (.packages[] | select(.name == "opcon") |
+              . as $core |
               .features.default == []
               and .features.clap == ["dep:clap"]
-              and any(.dependencies[]; .name == "clap" and .optional and .kind == null)
+              and (.features.tarpc | sort) == ["dep:tarpc", "opcon-macros/tarpc"]
+              and (.features.typescript | sort) == ["dep:ts-rs", "opcon-macros/typescript"]
+              and all(["clap", "tarpc", "ts-rs"][];
+                . as $name | any($core.dependencies[]; .name == $name and .optional and .kind == null))
               and any(.dependencies[];
-                .name == "opcon-macros" and .req == ("=" + $version)))'
+                .name == "opcon-macros" and .req == ("=" + $version)))
+            and (.packages[] | select(.name == "opcon-macros") |
+              .features.default == []
+              and (.features | has("tarpc") and has("typescript")))'
 
   verify:
     needs: preflight

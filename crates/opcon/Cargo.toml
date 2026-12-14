@@ -8,13 +8,15 @@ repository.workspace = true
 readme = "README.md"
 keywords = ["rpc", "tarpc", "mcp", "json-schema", "typescript"]
 categories = ["api-bindings", "development-tools"]
-description = "Rust operation contracts for MCP tools, CLI commands, TypeScript types, and validated tarpc requests"
+description = "Typed Rust operation contracts for MCP tools and CLI commands, with optional tarpc and TypeScript support"
 
 [package.metadata.docs.rs]
-features = ["clap"]
+all-features = true
 
 [features]
 default = []
+tarpc = ["dep:tarpc", "opcon-macros/tarpc"]
+typescript = ["dep:ts-rs", "opcon-macros/typescript"]
 clap = ["dep:clap"]
 
 [dependencies]
@@ -23,9 +25,9 @@ clap = { version = "4.5", features = ["string"], optional = true }
 serde.workspace = true
 serde_json.workspace = true
 schemars.workspace = true
-ts-rs.workspace = true
-tarpc.workspace = true
 jsonschema = { version = "=0.65.0", default-features = false, features = ["arbitrary-precision"] }
+tarpc = { workspace = true, optional = true }
+ts-rs = { workspace = true, optional = true }
 sha2 = "0.10"
 
 [dev-dependencies]
@@ -42,3 +44,7 @@ required-features = ["clap"]
 [[example]]
 name = "queue"
 required-features = ["clap"]
+
+[[example]]
+name = "type_boundary"
+required-features = ["typescript"]

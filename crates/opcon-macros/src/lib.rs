@@ -1,25 +1,35 @@
-//! The outer attribute emits tarpc's real service declaration and its contract.
-//! It does not implement a transport, request scheduler, or dispatch loop.
+//! One operation declaration supplies the contract, local handlers, and optional RPC adapter.
 
+mod local;
+mod model;
+#[cfg(feature = "tarpc")]
+mod tarpc;
+
+use model::Service;
 use proc_macro::TokenStream;
 use proc_macro2::TokenStream as Tokens;
-use quote::{format_ident, quote};
-use syn::ext::IdentExt;
+use quote::quote;
 use syn::parse::{Parse, ParseStream};
 use syn::{
-    Attribute, Expr, FnArg, GenericArgument, ItemTrait, LitStr, Meta, Pat, Path, PathArguments,
-    ReturnType, Token, TraitItem, Type, parse_macro_input, parse_quote, spanned::Spanned,
+    Attribute, Expr, ItemTrait, LitBool, LitStr, Meta, Path, PathArguments, Token, Type,
+    parse_macro_input, parse_quote, spanned::Spanned,
 };
 
 struct Options {
     companion: Path,
     derives: Vec<Path>,
+    sync: bool,
+    tarpc: Option<LitBool>,
+    typescript: Option<LitBool>,
 }
 impl Parse for Options {
     fn parse(input: ParseStream<'_>) -> syn::Result<Self> {
         let mut result = Self {
             companion: parse_quote!(::opcon),
             derives: Vec::new(),
+            sync: false,
+            tarpc: None,
+            typescript: None,
         };
         while !input.is_empty() {
             if input.peek(Token![crate]) {
@@ -28,15 +38,45 @@ impl Parse for Options {
                 result.companion = input.parse()?;
             } else {
                 let key: syn::Ident = input.parse()?;
-                if key != "derive" {
-                    return Err(syn::Error::new(key.span(), "expected crate or derive"));
+                if key == "sync" {
+                    if result.sync {
+                        return Err(syn::Error::new(key.span(), "duplicate sync option"));
+                    }
+                    result.sync = true;
+                } else if key == "derive" {
+                    input.parse::<Token![=]>()?;
+                    let content;
+                    syn::bracketed!(content in input);
+                    result
+                        .derives
+                        .extend(content.parse_terminated(Path::parse_mod_style, Token![,])?);
+                } else if key == "typescript" || key == "tarpc" {
+                    let (option, enabled) = if key == "typescript" {
+                        (&mut result.typescript, cfg!(feature = "typescript"))
+                    } else {
+                        (&mut result.tarpc, cfg!(feature = "tarpc"))
+                    };
+                    if option.is_some() {
+                        return Err(syn::Error::new(
+                            key.span(),
+                            format!("duplicate {key} option"),
+                        ));
+                    }
+                    input.parse::<Token![=]>()?;
+                    let value: LitBool = input.parse()?;
+                    if value.value && !enabled {
+                        return Err(syn::Error::new(
+                            key.span(),
+                            format!("enable OpCon's `{key}` feature first"),
+                        ));
+                    }
+                    *option = Some(value);
+                } else {
+                    return Err(syn::Error::new(
+                        key.span(),
+                        "expected crate, derive, sync, tarpc, or typescript",
+                    ));
                 }
-                input.parse::<Token![=]>()?;
-                let content;
-                syn::bracketed!(content in input);
-                result
-                    .derives
-                    .extend(content.parse_terminated(Path::parse_mod_style, Token![,])?);
             }
             if !input.is_empty() {
                 input.parse::<Token![,]>()?;
@@ -101,12 +141,18 @@ fn operation_options(attrs: &mut Vec<Attribute>) -> syn::Result<OperationOptions
     Ok(result)
 }
 
-/// Generate a real tarpc service plus `<Service>Contract` from one declaration.
+/// Generate typed request and response enums and a `<Service>Contract`.
 ///
-/// Each async method takes exactly one `request` DTO and returns `Result<T, E>`.
-/// All methods share E; E must implement `From<ContractError>`. Additional
-/// `derive = [Path, ...]` entries apply to actual tarpc request/response enums.
-/// `crate = path` selects a renamed or re-exported `opcon` dependency.
+/// Each method takes one `request` DTO and returns `Result<T, E>` with a shared
+/// error type. Plain methods generate `<Service>Sync` and `dispatch_sync`.
+/// If any method is async, implement `<Service>Async` and use `dispatch_async`.
+/// `sync` adds a synchronous alternative to an async declaration.
+///
+/// The `tarpc` feature also supplies RPC clients and servers for all-async
+/// declarations. The `typescript` feature adds TS derives and `typescript()`.
+/// Use `tarpc = false` or `typescript = false` to opt out per service.
+/// `derive = [Path, ...]` adds derives to both enums. `crate = path` selects
+/// a renamed or re-exported `opcon` dependency.
 #[proc_macro_attribute]
 pub fn service(attribute: TokenStream, input: TokenStream) -> TokenStream {
     let options = parse_macro_input!(attribute as Options);
@@ -117,129 +163,50 @@ pub fn service(attribute: TokenStream, input: TokenStream) -> TokenStream {
 }
 
 fn expand(options: Options, mut declaration: ItemTrait) -> syn::Result<Tokens> {
-    let core = options.companion;
-    if !declaration.generics.params.is_empty()
-        || !declaration.supertraits.is_empty()
-        || declaration.unsafety.is_some()
-        || declaration.auto_token.is_some()
-    {
-        return Err(syn::Error::new(
-            declaration.span(),
-            "operation services cannot have generics, supertraits, unsafe, or auto",
-        ));
+    let service = Service::parse(&options.companion, &mut declaration)?;
+    let has_async = service.methods.iter().any(|m| m.is_async);
+    let mut tokens = contract(&service, &options);
+    tokens.extend(local::expand(&service, has_async));
+    if has_async && options.sync {
+        tokens.extend(local::expand(&service, false));
     }
-    let service = &declaration.ident;
-    let contract = format_ident!("{}Contract", service);
-    let request = format_ident!("{}Request", service);
-    let response = format_ident!("{}Response", service);
-    let vis = &declaration.vis;
+    #[cfg(feature = "tarpc")]
+    if options.tarpc.as_ref().is_none_or(|flag| flag.value) {
+        if service.methods.iter().all(|m| m.is_async) {
+            tokens.extend(tarpc::expand(&service)?);
+        } else if let Some(flag) = options.tarpc {
+            return Err(syn::Error::new(
+                flag.span(),
+                "tarpc requires all methods to be async",
+            ));
+        }
+    }
+    Ok(tokens)
+}
+
+fn contract(service: &Service<'_>, options: &Options) -> Tokens {
+    let Service {
+        core,
+        vis,
+        request,
+        response,
+        contract,
+        methods,
+        ..
+    } = service;
+    let error = methods[0].error;
     let mut registrations = Vec::new();
     let mut decoding = Vec::new();
     let mut responses = Vec::new();
-    let mut error_type: Option<Type> = None;
-    let mut variants = std::collections::BTreeSet::new();
-    for item in &mut declaration.items {
-        let TraitItem::Fn(method) = item else {
-            return Err(syn::Error::new(
-                item.span(),
-                "operation services contain only async methods",
-            ));
-        };
-        if method.default.is_some()
-            || method.sig.asyncness.is_none()
-            || method.sig.inputs.len() != 1
-            || !method.sig.generics.params.is_empty()
-            || method.sig.generics.where_clause.is_some()
-            || method.sig.constness.is_some()
-            || method.sig.unsafety.is_some()
-            || method.sig.abi.is_some()
-            || method.sig.variadic.is_some()
-        {
-            return Err(syn::Error::new(
-                method.span(),
-                "expected an async method with one request DTO and no default body",
-            ));
-        }
-        if method
-            .attrs
-            .iter()
-            .any(|a| a.path().is_ident("cfg") || a.path().is_ident("cfg_attr"))
-        {
-            return Err(syn::Error::new(
-                method.span(),
-                "select exposure with a provider instead of conditional service methods",
-            ));
-        }
-        let FnArg::Typed(argument) = &method.sig.inputs[0] else {
-            return Err(syn::Error::new(
-                method.span(),
-                "service methods cannot take self",
-            ));
-        };
-        let Pat::Ident(pattern) = argument.pat.as_ref() else {
-            return Err(syn::Error::new(argument.span(), "expected request: Type"));
-        };
-        if pattern.ident != "request"
-            || pattern.by_ref.is_some()
-            || pattern.mutability.is_some()
-            || pattern.subpat.is_some()
-        {
-            return Err(syn::Error::new(
-                pattern.span(),
-                "the single DTO argument must be named request",
-            ));
-        }
-        let input_type = argument.ty.as_ref();
-        let ReturnType::Type(_, output) = &method.sig.output else {
-            return Err(syn::Error::new(method.span(), "expected Result<T, E>"));
-        };
-        let Type::Path(output) = output.as_ref() else {
-            return Err(syn::Error::new(output.span(), "expected Result<T, E>"));
-        };
-        let segment = output
-            .path
-            .segments
-            .last()
-            .ok_or_else(|| syn::Error::new(output.span(), "expected Result<T, E>"))?;
-        let PathArguments::AngleBracketed(arguments) = &segment.arguments else {
-            return Err(syn::Error::new(segment.span(), "expected Result<T, E>"));
-        };
-        let types: Vec<_> = arguments
-            .args
-            .iter()
-            .filter_map(|arg| {
-                if let GenericArgument::Type(ty) = arg {
-                    Some(ty)
-                } else {
-                    None
-                }
-            })
-            .collect();
-        if segment.ident != "Result" || arguments.args.len() != 2 || types.len() != 2 {
-            return Err(syn::Error::new(segment.span(), "expected Result<T, E>"));
-        }
-        let success = types[0];
-        let error = types[1];
-        if let Some(previous) = &error_type {
-            if quote!(#previous).to_string() != quote!(#error).to_string() {
-                return Err(syn::Error::new(
-                    error.span(),
-                    "all operations must use the same error type",
-                ));
-            }
-        } else {
-            error_type = Some(error.clone());
-        }
-        let operation = method.sig.ident.unraw().to_string();
-        let variant_name = camel(&operation);
-        if !variants.insert(variant_name.clone()) {
-            return Err(syn::Error::new(
-                method.sig.ident.span(),
-                "operation names collide in tarpc's generated variant names",
-            ));
-        }
-        let variant = format_ident!("{}", variant_name);
-        let metadata = operation_options(&mut method.attrs)?;
+    for method in methods {
+        let model::Method {
+            operation,
+            variant,
+            metadata,
+            input: input_type,
+            success,
+            ..
+        } = method;
         let docs = method
             .attrs
             .iter()
@@ -260,14 +227,14 @@ fn expand(options: Options, mut declaration: ItemTrait) -> syn::Result<Tokens> {
             })
             .collect::<Vec<_>>()
             .join("\n");
-        let definition = if let Some(provider) = metadata.definition {
+        let definition = if let Some(provider) = &metadata.definition {
             quote! { #provider(#operation) }
         } else {
             quote! { #core::serde_json::json!({"name": #operation, "description": #docs, "inputSchema": #core::input_schema::<#input_type>(), "readOnly": false}) }
         };
-        let insert_tool = metadata.tool.map(|tool| quote! { object.insert("tool".into(), #core::serde_json::Value::String(#tool.into())); });
-        let insert_action = metadata.action.map(|action| quote! { object.insert("action".into(), #core::serde_json::Value::String(#action.into())); });
-        let exposures = if let Some(provider) = metadata.exposures {
+        let insert_tool = metadata.tool.as_ref().map(|tool| quote! { object.insert("tool".into(), #core::serde_json::Value::String(#tool.into())); });
+        let insert_action = metadata.action.as_ref().map(|action| quote! { object.insert("action".into(), #core::serde_json::Value::String(#action.into())); });
+        let exposures = if let Some(provider) = &metadata.exposures {
             quote! { #provider(#operation, &definition) }
         } else {
             quote! { #core::Surface::standard().into_iter().map(|surface| #core::Exposure::new(surface, #operation)).collect() }
@@ -280,7 +247,7 @@ fn expand(options: Options, mut declaration: ItemTrait) -> syn::Result<Tokens> {
                 #insert_tool
                 #insert_action
                 let exposures = #exposures;
-                #core::Operation::new(#operation, #variant_name, definition, #core::output_schema::<#success>(), exposures)
+                #core::Operation::new(#operation, ::core::stringify!(#variant), definition, #core::output_schema::<#success>(), exposures)
             }
         });
         let decode = if is_json_value(input_type) {
@@ -305,16 +272,42 @@ fn expand(options: Options, mut declaration: ItemTrait) -> syn::Result<Tokens> {
         };
         responses.push(quote! { #response::#variant(result) => { #unwrap } });
     }
-    let error = error_type.ok_or_else(|| {
-        syn::Error::new(
-            service.span(),
-            "an operation service needs at least one method",
-        )
-    })?;
-    let additional_derives = options.derives;
-    Ok(quote! {
-        #[#core::tarpc::service(derive = [#core::serde::Serialize, #core::serde::Deserialize, #core::schemars::JsonSchema, #core::ts_rs::TS, #(#additional_derives),*])]
-        #declaration
+    let typescript = options
+        .typescript
+        .as_ref()
+        .map_or(cfg!(feature = "typescript"), |flag| flag.value);
+    let ts_derive = typescript.then(|| quote! { #[derive(#core::ts_rs::TS)] });
+    let ts_export = typescript.then(|| quote! {
+        pub fn typescript() -> ::core::result::Result<::std::string::String, #core::ContractError> {
+            Self::try_registry().map_err(::core::clone::Clone::clone)?;
+            let mut types = #core::TypeScript::new();
+            types.add::<#request>()?;
+            types.add::<#response>()?;
+            types.finish()
+        }
+    });
+    let additional_derives = &options.derives;
+    let derives = quote! {
+        #[allow(missing_docs)]
+        #[derive(Debug, #core::serde::Serialize, #core::serde::Deserialize, #core::schemars::JsonSchema, #(#additional_derives),*)]
+        #ts_derive
+    };
+    let requests = methods.iter().map(|m| {
+        let (variant, input) = (&m.variant, m.input);
+        quote! { #variant { request: #input } }
+    });
+    let responses_enum = methods.iter().map(|m| {
+        let (variant, output) = (&m.variant, m.output);
+        quote! { #variant(#output) }
+    });
+    quote! {
+        /// Typed operation requests.
+        #derives
+        #vis enum #request { #(#requests),* }
+
+        /// Typed operation results, including handler errors.
+        #derives
+        #vis enum #response { #(#responses_enum),* }
 
         /// Generated metadata and validation for the declared service.
         #vis struct #contract;
@@ -342,13 +335,7 @@ fn expand(options: Options, mut declaration: ItemTrait) -> syn::Result<Tokens> {
                     _ => Err(#core::ContractError::invalid_arguments()),
                 }
             }
-            pub fn typescript() -> ::core::result::Result<::std::string::String, #core::ContractError> {
-                Self::try_registry().map_err(::core::clone::Clone::clone)?;
-                let mut types = #core::TypeScript::new();
-                types.add::<#request>()?;
-                types.add::<#response>()?;
-                types.finish()
-            }
+            #ts_export
             pub fn javascript_metadata() -> #core::serde_json::Value {
                 Self::registry().javascript_metadata(#core::Surface::Javascript)
             }
@@ -356,24 +343,7 @@ fn expand(options: Options, mut declaration: ItemTrait) -> syn::Result<Tokens> {
                 match response { #(#responses),* }
             }
         }
-    })
-}
-
-// Match tarpc-plugins 0.15's spelling exactly, including capitals in identifiers.
-fn camel(name: &str) -> String {
-    let mut result = String::new();
-    let mut upper = true;
-    for ch in name.chars() {
-        if ch == '_' {
-            upper = true;
-        } else if upper {
-            result.extend(ch.to_uppercase());
-            upper = false;
-        } else {
-            result.extend(ch.to_lowercase());
-        }
     }
-    result
 }
 
 // The transparent companion wrapper is deliberately kept intact. Serializing

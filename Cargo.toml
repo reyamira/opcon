@@ -13,7 +13,7 @@ license = "MIT OR Apache-2.0"
 repository = "https://github.com/reyamira/opcon"
 
 [workspace.dependencies]
-opcon-macros = { path = "crates/opcon-macros", version = "=0.3.0" }
+opcon-macros = { path = "crates/opcon-macros", version = "=0.3.0", default-features = false }
 futures = "0.3"
 schemars = "=1.2.3"
 serde = { version = "1", features = ["derive"] }
