@@ -21,8 +21,19 @@ fn exposures(_: &str, _: &Value) -> Vec<Exposure> {
 }
 ```
 
-The example derives request and typed response schemas.
-It does not maintain separate handwritten CLI arguments or MCP input schemas.
+The example uses plain DTOs and declares synchronous operations:
+
+```rust
+#[opcon::service(typescript = false)]
+trait JobQueue {
+    #[operation(exposures = exposures)]
+    fn enqueue(request: Enqueue) -> Result<Enqueued, Failure>;
+}
+```
+
+It derives request and typed response schemas.
+It maintains no separate CLI arguments or MCP input schemas.
+The TypeScript opt-out keeps DTOs free of `TS` derives when Cargo enables TypeScript elsewhere.
 
 ## Run the CLI
 
@@ -42,8 +53,8 @@ Expected standard output:
 
 The example stores the job in memory and exits.
 Each invocation creates a new queue, so its first position is always `1`.
-It dispatches through tarpc's generated local `Serve` implementation.
-It starts no socket, server process, or MCP runtime.
+It implements `JobQueueSync` and calls `JobQueueContract::dispatch_sync` on the calling thread.
+It needs no tarpc, ts-rs, async runtime, socket, server process, or MCP runtime.
 
 ## Inspect the MCP tool
 
@@ -83,15 +94,15 @@ even when its value matches `"tutorial"`.
 
 ## Follow the local dispatch
 
-1. `#[opcon::service]` generates the tarpc service and `JobQueueContract`.
+1. `#[opcon::service(typescript = false)]` generates canonical request and response enums, `JobQueueSync`, and `JobQueueContract`.
 2. The exposure provider selects public surfaces, tool names, actions, and fixed fields.
 3. `Cli::new(registry)` builds commands from `Surface::Cli`; `Cli::parse` reads the root matches.
 4. `JobQueueContract::prepare` validates public arguments, inserts fixed values, and validates the complete canonical request.
-5. The application dispatches the generated request through local tarpc `Serve` and unwraps the response with `into_result`.
+5. The application calls `JobQueueContract::dispatch_sync(&mut handler, request)` and unwraps the response with `into_result`.
 
-The crates generate contracts and typed requests.
-Your application chooses transport and schedules calls.
-See the [core guide](../crates/opcon/README.md) for service declarations, exposure rules, validation, generated APIs, and TypeScript contracts.
+The same canonical contract supplies CLI parsing, MCP metadata, validation, wire format, and fingerprints.
+Your application chooses transport, scheduling, and authorization.
+See the [core guide](../crates/opcon/README.md) for async dispatch, optional tarpc, exposure rules, and TypeScript generation.
 
 ## Use the example in an application
 
@@ -99,25 +110,19 @@ To run this example in your own project, use these dependencies:
 
 ```toml
 [dependencies]
-opcon = { version = "0.3", features = ["clap"] }
+opcon = { version = "0.4", features = ["clap"] }
 clap = "4.5"
-futures = "0.3"
 schemars = "=1.2.3"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["arbitrary_precision"] }
-tarpc = { version = "=0.38.0", default-features = false, features = ["serde1"] }
-ts-rs = { version = "=12.0.1", features = ["serde-json-impl"] }
 ```
 
 Use `#[opcon::service]` through the core crate's macro re-export.
-The service macros require direct dependencies named `tarpc`, `serde`, `schemars`, and `ts-rs`.
-Keep their generator versions aligned with the core crate, even though it also depends on them.
-The example uses `futures` only to execute the local dispatch future.
+The queue example uses Serde, serde_json, and Schemars directly.
+This synchronous example needs neither tarpc nor ts-rs.
 
-The core crate has no default features.
-Enable `clap` to use `opcon::clap`.
-If your application needs no CLI, omit that feature and the direct Clap dependency.
-Default builds do not depend on Clap.
+The `clap` feature does not enable RPC or TypeScript.
+If your application needs no CLI, omit `clap` and the direct Clap dependency.
 
 See the [migration notes](../CHANGELOG.md) for existing Operation Contract projects.
 See the [Clap adapter guide](../crates/opcon/CLAP.md) for supported arguments, presentation metadata, JSON files, and parsing limits.

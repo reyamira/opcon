@@ -6,34 +6,37 @@
   <a href="https://github.com/reyamira/opcon/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/reyamira/opcon/actions/workflows/ci.yml/badge.svg?branch=main"></a>
 </p>
 
-**OpCon keeps CLI commands, MCP tools, and TypeScript clients in sync with one Rust operation contract.** Declare an operation once. Choose what each interface exposes. Validate calls against the same Rust request before dispatch.
+**OpCon generates typed Rust operations, CLI commands, and MCP tools from one contract.** Use synchronous or asynchronous handlers with your own transport. Add tarpc or TypeScript only when you need them.
 
 [Install](#install) · [Integrate one operation](docs/integrate.md) · [Queue quickstart](docs/queue.md) · [API guide](crates/opcon/README.md) · [For coding agents](#for-coding-agents) · [Migration notes](CHANGELOG.md)
 
 ## Install
 
-**OpCon is the new name for Operation Contract.** If you use `operation-contract` 0.2, follow the [migration guide](CHANGELOG.md#migrate-from-operation-contract). The original crates remain available.
+**Upgrading from 0.3?** [Enable the backends you use](CHANGELOG.md#upgrade-from-03). OpCon 0.4 has no default features.
 
-With Rust 1.93 or later, run these commands in the package that declares your service. No repository checkout required.
+With Rust 1.93 or later, install the Rust-only contract in the package that declares your service:
 
 ```sh
-cargo add opcon@0.3
-cargo add 'schemars@=1.2.3' 'ts-rs@=12.0.1'
+cargo add opcon@0.4
+cargo add 'schemars@=1.2.3'
 cargo add serde@1 --features derive
 cargo add serde_json --features arbitrary_precision
-cargo add 'tarpc@=0.38.0' --no-default-features --features serde1
 ```
 
-The core crate re-exports `#[opcon::service]`. Its generated code uses the other crates directly. If your workspace already manages these dependencies, [check versions and features](crates/opcon/README.md#dependencies-and-versions) before changing them.
+Plain `fn` declarations generate synchronous dispatch without tarpc, ts-rs, or an async runtime.
+The [API guide](crates/opcon/README.md#synchronous-dispatch) includes a complete example.
 
-**Optional CLI:** To generate Clap commands and attach them to your own command, also run:
+| Optional feature | Adds | Installation |
+| --- | --- | --- |
+| `clap` | Generated CLI commands | `cargo add opcon@0.4 --features clap` |
+| `tarpc` | RPC clients and servers for all-async services | `cargo add opcon@0.4 --features tarpc` |
+| `typescript` | TypeScript bindings | `cargo add opcon@0.4 --features typescript` |
 
-```sh
-cargo add opcon@0.3 --features clap
-cargo add clap@4.5
-```
+Combine features as needed. Add `clap@4.5` if your code uses Clap types.
+For TypeScript, add `ts-rs@=12.0.1` and derive `TS` on your data types.
+See [dependency details](crates/opcon/README.md#dependencies-and-versions) for workspace settings and per-service options.
 
-**Next:** [Run a contract test in your project](docs/integrate.md#prove-the-mapping). It needs no server or CLI feature.
+**Next:** [Run a contract test in your project](docs/integrate.md#prove-the-mapping). It needs no server or optional feature.
 
 ## Try it in a checkout
 
@@ -58,11 +61,11 @@ Notice the `queue` in the result. You never supplied it.
 **After:** Bind `queue` once for both interfaces. The caller supplies a title. The application chooses the queue.
 
 ```rust
-#[opcon::service]
+#[opcon::service(typescript = false)]
 trait JobQueue {
     /// Add a job to the local queue.
     #[operation(exposures = exposures)]
-    async fn enqueue(request: Enqueue) -> Result<Enqueued, Failure>;
+    fn enqueue(request: Enqueue) -> Result<Enqueued, Failure>;
 }
 
 fn exposures(_: &str, _: &Value) -> Vec<Exposure> {
@@ -85,9 +88,17 @@ The CLI rejects `--queue`. The MCP tool accepts `{"action":"enqueue","title":"Wr
 
 ![A Rust service supplies request and result types to the contract registry. Its exposure rules drive Clap commands, MCP tool definitions, and TypeScript types.](docs/assets/architecture.svg)
 
-Interfaces can use different names, defaults, and fields. `prepare` validates public arguments, applies those rules, then checks the complete request against its schema. Validation runs offline and returns a typed tarpc request.
+Interfaces can use different names, defaults, and fields.
+`prepare` validates public arguments, applies those rules, and validates the complete canonical request.
+It returns OpCon's typed request enum, independent of RPC.
 
-**Your application owns execution.** The library does not start an MCP server, pick a transport, or authorize callers. Check permissions against the underlying operation before dispatch.
+**Your application owns execution.** OpCon does not start an MCP server, choose a transport, or authorize callers.
+Check permissions for the canonical operation and resource before dispatch.
+Exposure names, fixed fields, and fingerprints do not grant authority.
+
+Plain `fn` declarations generate [synchronous dispatch](crates/opcon/README.md#synchronous-dispatch).
+Async and mixed declarations generate local async dispatch.
+With `tarpc` enabled, all-async declarations also retain tarpc services and clients.
 
 ### In practice: Terma
 

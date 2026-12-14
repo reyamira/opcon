@@ -1,113 +1,111 @@
 # OpCon (`opcon`)
 
-OpCon generates interface contracts from one tarpc service declaration.
-It validates public arguments and prepares typed requests without starting a service.
-Your application owns transport, scheduling, and authorization.
+OpCon generates operation contracts from one Rust trait.
+It owns canonical request and response enums, schemas, exposure rules, validation, and interface metadata.
+RPC is optional. Your application owns transport, scheduling, and authorization.
 
 ## Dependencies and versions
 
-With Rust 1.93 or later, run these commands in the consuming package:
+With Rust 1.93 or later, install a Rust-only contract:
 
 ```sh
-cargo add opcon@0.3
-cargo add 'schemars@=1.2.3' 'ts-rs@=12.0.1'
+cargo add opcon@0.4
+cargo add 'schemars@=1.2.3'
 cargo add serde@1 --features derive
 cargo add serde_json --features arbitrary_precision
-cargo add 'tarpc@=0.38.0' --no-default-features --features serde1
 ```
 
-The in-process example below also uses `cargo add futures@0.3` to run its handler.
-If you manage dependencies in a workspace, use these manifest entries instead:
+The equivalent manifest is:
 
 ```toml
 [dependencies]
-opcon = "0.3"
+opcon = "0.4"
 schemars = "=1.2.3"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["arbitrary_precision"] }
-tarpc = { version = "=0.38.0", default-features = false, features = ["serde1"] }
-ts-rs = "=12.0.1"
-futures = "0.3" # Used by the in-process example below.
 ```
 
-The service macro delegates service generation and dispatch to tarpc 0.38.0.
-It derives Schemars 1.2.3 and ts-rs 12.0.1 on tarpc's actual request and response enums.
-Consumers need direct dependencies named `tarpc`, `serde`, `schemars`, and `ts-rs`.
-These upstream macros use their conventional crate names in generated code.
-Enable tarpc's `serde1` feature and Serde's `derive` feature.
+Generated derives use `serde` and `schemars` directly. The examples also use `serde_json` for public arguments.
 The attribute accepts `crate = path` when the companion crate has another name.
 It also accepts `derive = [Path, ...]` for additional envelope derives.
 
-The companion pins its generator versions.
-Generator updates require regeneration and consumer checks.
+| Feature | Default | Purpose |
+| --- | --- | --- |
+| `tarpc` | No | RPC services and clients for all-async declarations; re-exports `opcon::tarpc` |
+| `typescript` | No | TypeScript derives and generation |
+| `clap` | No | Generated CLI commands through `opcon::clap` |
+
+Default features are empty. The three features are independent.
+Rust-only contracts need neither tarpc nor ts-rs.
+Plain and async handlers can dispatch locally without an RPC backend.
+See [Upgrading from 0.3](#upgrading-from-03) to keep the previous APIs.
+
+For TypeScript-enabled services, add `ts-rs = "=12.0.1"` and derive `ts_rs::TS` on DTOs.
+Use `#[opcon::service(typescript = false)]` to disable TypeScript for one service when Cargo enables it elsewhere.
+Its DTOs then need no `TS` derives.
+Use `tarpc = false` to suppress RPC for one service when Cargo enables tarpc elsewhere.
+These service settings do not disable Cargo dependencies enabled by other services.
+They do not change canonical schemas, wire format, exposure rules, or fingerprints.
+Generated RPC code uses the tarpc re-export; existing consumers can keep their direct tarpc 0.38.0 dependency.
+The [RPC example](#independent-consumer) uses `futures = "0.3"` only to run its local future.
+
+Generator versions are pinned. Generator updates require regeneration and consumer checks.
 The manifest version is `CONTRACT_VERSION`.
-Fingerprints also cover canonical schemas, projected schemas, and exposure policies.
-A fingerprint change does not grant runtime authority.
+Fingerprints cover canonical schemas, projected schemas, and exposure policies.
 Clients must reject a version or fingerprint mismatch before a mutation.
+A fingerprint does not grant runtime authority.
 
 ## Optional Clap adapter
 
-Default features are empty. Default builds do not depend on Clap.
-Enable `clap` only when you need generated CLI commands:
+Enable `clap` and add a direct Clap dependency when your code uses its types:
 
 ```toml
-opcon = { version = "0.3", features = ["clap"] }
+opcon = { version = "0.4", features = ["clap"] }
 clap = "4.5"
 ```
 
-With Cargo, run `cargo add opcon@0.3 --features clap` and `cargo add clap@4.5`.
+Add `tarpc` and `typescript` to that feature list if you also need those backends.
 The adapter lives at `opcon::clap`.
-The [Clap module guide](https://docs.rs/opcon/0.3.0/opcon/clap/) describes argument shapes, presentation metadata, JSON files, and parsing limits.
-The [queue tutorial](https://github.com/reyamira/opcon/blob/v0.3.0/crates/opcon/examples/queue.rs) shows local tarpc dispatch and MCP metadata.
-
-From this checkout, run:
+The [Clap module guide](https://docs.rs/opcon/0.4.0/opcon/clap/) describes argument shapes, metadata, JSON files, and parsing limits.
+The [queue tutorial](https://github.com/reyamira/opcon/blob/v0.4.0/docs/queue.md) shows synchronous dispatch and MCP metadata:
 
 ```sh
 cargo run -p opcon --features clap --example queue -- jobs enqueue --title report
 ```
 
-### Migrating from 0.2 to 0.3
+## Upgrading from 0.3
 
-Replace the `operation-contract` dependency with `opcon = "0.3"`.
-Keep any enabled features, including `clap`.
-Replace `operation_contract` imports and attribute paths with `opcon`, including `#[opcon::service]` and `opcon::clap`.
-If you use the macro implementation crate directly, replace `operation-contract-macros` with `opcon-macros`.
-Prefer the core crate's `service` re-export instead.
-Update package selectors from `-p operation-contract` to `-p opcon`.
-Update checkout paths from `crates/operation-contract` to `crates/opcon`.
-The matching macro directory becomes `crates/opcon-macros`.
+To keep both previous backends, use:
 
-The Cargo package version changes to `0.3.0`. The wire format does not change.
-`CONTRACT_VERSION` remains `1`. Keep checking the manifest version and fingerprint before mutations.
-The [published 0.2.0 documentation](https://docs.rs/operation-contract/0.2.0/operation_contract/)
-still describes `operation-contract`, not the renamed source checkout.
+```toml
+opcon = { version = "0.4", features = ["tarpc", "typescript"] }
+```
 
-### Migrating from 0.1
+Keep `"clap"` in the list if your application uses generated CLI commands.
+Keep the existing tarpc handlers and `TS` derives for the backends you retain.
+For local Rust dispatch, remove unused backends, their direct dependencies, and any unused `TS` derives.
 
-Version 0.2 moved the separate `operation-contract-clap` adapter into the core crate's optional `clap` feature.
-For the current checkout, remove `operation-contract-clap` and enable `opcon`'s `clap` feature as shown above.
-Replace `operation_contract_clap::{Cli, Error, Invocation}` imports with `opcon::clap::{Cli, Error, Invocation}`.
-Keep your direct `clap` dependency if you use Clap types.
-The adapter API and behavior did not change when it moved.
+OpCon now generates the request and response enums itself. Their wire format is unchanged.
+`CONTRACT_VERSION` remains `1`. Check the version and fingerprint before mutations.
 
-The macro crate remains separate and pinned to the core version.
-Use its re-export, `#[opcon::service]`.
-Published 0.1 crates remain available on crates.io.
-Neither the 0.2 workspace nor the current workspace includes a separate adapter crate or compatibility shim.
+For `operation-contract` 0.1 or 0.2, first follow the [package migration notes](https://github.com/reyamira/opcon/blob/v0.4.0/CHANGELOG.md#migrate-from-operation-contract).
 
 ## Independent consumer
 
-This example uses the generated handler trait and tarpc's actual `Serve` implementation.
+This example uses `opcon = { version = "0.4", features = ["tarpc", "typescript"] }`.
+It uses the generated tarpc handler trait and `Serve` implementation with OpCon's canonical request and response enums.
 The private `scope` field never becomes a public argument.
 The local state changes only after argument preparation succeeds.
 
 ```rust
+# #[cfg(all(feature = "tarpc", feature = "typescript"))]
+# {
 use std::cell::Cell;
 use opcon::{ContractError, Exposure, JsonValue, Surface};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use tarpc::server::Serve;
+use opcon::tarpc::{self, server::Serve};
 use ts_rs::TS;
 
 #[derive(Debug, Serialize, Deserialize, JsonSchema, TS)]
@@ -156,6 +154,7 @@ assert!(CounterContract::prepare(
     json!({"action":"add", "amount":3, "scope":"local"}),
 ).is_err());
 assert_eq!(local.0.get(), 3);
+# }
 ```
 
 Every method takes one `request` DTO and returns `Result<T, E>`.
@@ -164,6 +163,70 @@ Typed successful results require `E: From<ContractError>` for serialization erro
 `JsonValue` successful results move directly from their real response variants.
 They do not pass through another serialization step.
 Use the companion's `JsonValue` name for this transparent open-contract wrapper.
+
+## Synchronous dispatch
+
+Declare plain `fn` methods to generate `<Service>Sync` and `<Service>Contract::dispatch_sync`.
+The dispatcher borrows the handler mutably and returns the canonical response enum.
+This complete example works with default features or `default-features = false`, without tarpc, ts-rs, or an async runtime.
+The per-service TypeScript opt-out also keeps it valid when another service enables TypeScript through Cargo feature unification.
+
+```rust
+use opcon::{ContractError, Surface};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+use serde_json::json;
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+struct Failure { code: String }
+
+impl From<ContractError> for Failure {
+    fn from(error: ContractError) -> Self { Self { code: error.code } }
+}
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+struct Add { amount: u32 }
+
+#[opcon::service(typescript = false)]
+trait Counter {
+    fn add(request: Add) -> Result<u32, Failure>;
+}
+
+struct Local(u32);
+
+impl CounterSync for Local {
+    fn add(&mut self, request: Add) -> Result<u32, Failure> {
+        self.0 = self.0.checked_add(request.amount)
+            .ok_or_else(|| Failure { code: "overflow".into() })?;
+        Ok(self.0)
+    }
+}
+
+let mut local = Local(0);
+let request = CounterContract::prepare(Surface::Rust, "add", json!({"amount": 3})).unwrap();
+let response = CounterContract::dispatch_sync(&mut local, request);
+assert!(matches!(response, CounterResponse::Add(Ok(3))));
+```
+
+For a Unix stream, your application defines message framing and encoding.
+You can send the typed response directly, including any handler error.
+`dispatch_sync` does not validate input or authorize callers.
+Deserializing a request enum directly skips the exposure rules and schema checks in `prepare`.
+For public calls, run `prepare` on the server and check permissions before dispatch.
+
+## Async and mixed declarations
+
+All-async and mixed `fn`/`async fn` declarations generate `<Service>Async`.
+Each method takes `&mut self` and preserves its declared synchronous or asynchronous form.
+Call `<Service>Contract::dispatch_async(&mut handler, request).await` for local dispatch.
+OpCon adds no executor; your application runs the future.
+
+With `tarpc` enabled, all-async declarations also generate `<Service>`, `<Service>Stub`, `<Service>Client`, and `Serve<Service>`.
+Mixed declarations are local only, even when `tarpc` is enabled.
+All-sync declarations use `<Service>Sync`, not a tarpc service.
+Use `#[opcon::service(sync)]` on an async declaration to also generate an all-sync `<Service>Sync` and `dispatch_sync`.
+All dispatch paths share the same canonical request and response enums, registry, validation, schemas, and exposure rules.
+Dispatch does not prepare arguments or authorize callers.
 
 ## Providers and exposure
 
@@ -217,12 +280,13 @@ Public `ContractError` diagnostics do not include submitted values or raw valida
 Generated `<Service>Contract` methods include:
 
 - `try_registry()` and `registry()` return the cached registry.
-- `prepare(surface, tool, arguments)` returns the actual tarpc request enum.
+- `prepare(surface, tool, arguments)` returns the canonical `<Service>Request` enum.
 - `decode(PreparedCall)` validates and decodes a canonical prepared call.
-- `into_result(response)` unwraps actual tarpc response variants.
-- `typescript()` returns wire DTO declarations without file I/O.
+- `into_result(response)` unwraps canonical response variants.
+- `typescript()` returns wire DTO declarations without file I/O when the feature and service setting enable it.
 - `javascript_metadata()` returns version, fingerprint, and projected operations.
 
+The `typescript` feature also enables `typescript_binding`; Rust-only builds retain schemas and metadata without TypeScript dependencies.
 `Registry::tools(surface)` returns grouped MCP-shaped definitions.
 `Registry::operations(surface)` returns individual public action metadata.
 `Registry::fingerprint(surface)` reads the cached digest.

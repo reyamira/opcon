@@ -1,8 +1,11 @@
 # Integrate one operation
 
-Use this guide when two interfaces describe the same Rust operation independently. Start with one real caller on each interface. Keep the current handlers and public syntax. If you only need a CLI parser, use Clap directly.
+Use this guide when interfaces describe the same Rust operation independently.
+Start with one real caller on each interface.
+Keep the current handlers and public syntax.
+If you only need a CLI parser, use Clap directly.
 
-If your project already uses Operation Contract, follow the [OpCon migration notes](../CHANGELOG.md) first.
+If you use OpCon 0.3 or an older Operation Contract package, read the [migration notes](../CHANGELOG.md) first.
 
 ## Choose the boundary
 
@@ -19,18 +22,22 @@ The names differ on purpose. The duplicated rule is **who can choose the queue**
 
 ## Prove the mapping
 
-Run the [install commands](../README.md#install) in the package that owns the service. For a workspace, run them from the member directory or select the member with `-p`. Keep existing workspace dependency settings when they meet the [version requirements](../crates/opcon/README.md#dependencies-and-versions).
+Run the [Rust-only install commands](../README.md#install) in the package that owns the service.
+For workspaces, select the member package and keep compatible workspace dependency settings.
+See the [dependency guide](../crates/opcon/README.md#dependencies-and-versions) for optional RPC, TypeScript, and Clap features.
 
-Save this example as `tests/job_contract.rs` in that package. It tests the arguments **after** CLI parsing. It does not need the `clap` feature, an MCP client, or a running service.
+Save this example as `tests/job_contract.rs`.
+It tests arguments **after** CLI parsing.
+It needs no optional feature, async runtime, MCP client, or running service.
+The service-level TypeScript opt-out also handles Cargo feature unification without adding `TS` derives to these DTOs.
 
 ```rust
 use opcon::{ContractError, Exposure, Surface};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use ts_rs::TS;
 
-#[derive(Debug, Serialize, Deserialize, JsonSchema, TS)]
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 struct Job {
     #[schemars(length(min = 1))]
@@ -38,7 +45,7 @@ struct Job {
     queue: String,
 }
 
-#[derive(Debug, Serialize, Deserialize, JsonSchema, TS)]
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
 struct Failure {
     code: String,
 }
@@ -59,10 +66,10 @@ fn public(_: &str, _: &Value) -> Vec<Exposure> {
     .collect()
 }
 
-#[opcon::service]
+#[opcon::service(typescript = false)]
 trait Jobs {
     #[operation(exposures = public)]
-    async fn enqueue(request: Job) -> Result<u32, Failure>;
+    fn enqueue(request: Job) -> Result<u32, Failure>;
 }
 
 #[test]
@@ -89,15 +96,23 @@ fn callers_keep_their_names_but_cannot_choose_the_queue() {
 cargo test --test job_contract
 ```
 
-Both calls must produce `JobsRequest::Enqueue`. Both must reject an explicit `queue`, even when the value matches the application’s choice. This test stops at preparation. It does not prove that your handler enforces permissions.
+Both calls must produce the same canonical `JobsRequest::Enqueue`.
+Both must reject an explicit `queue`, even when its value matches the application's choice.
+This test stops at preparation. It does not prove that your handler enforces permissions.
 
 ## Connect the real adapters
 
-1. **Move the declaration into the service module.** Reuse the application's request, success, and error types. Keep one argument named `request` and a common error type across methods. If the trait already uses `#[tarpc::service]`, replace that attribute with `#[opcon::service]`. Do not stack them. Import the resulting contract into the test instead of keeping a second declaration.
-2. **Choose every public interface.** Without an exposure provider, an operation appears on Rust, REPL, MCP, and JavaScript, but not CLI. Return an empty vector for an internal operation. `rename` takes the external name first. `fixed` rejects caller input; `default` fills an omitted field. See [exposure rules](../crates/opcon/README.md#providers-and-exposure).
-3. **Route discovery and calls together.** Use `JobsContract::registry().tools(Surface::Mcp)` for MCP discovery. Pass the client's public tool name and arguments to `JobsContract::prepare`. For CLI input, keep the current parser or use [generated commands](../crates/opcon/CLAP.md#api). Pass the public tool and arguments, not the canonical Rust field names.
-4. **Dispatch only after validation and authorization.** Handle preparation errors before side effects. Check the caller's permission for the underlying operation and resource. Route the typed request to the existing handler. Map the response with `JobsContract::into_result` where appropriate. The [queue example](../crates/opcon/examples/queue.rs) demonstrates local dispatch, not authentication.
-5. **Generate client types if needed.** Use `registry.operations(surface)` for each client interface and `typescript_binding(name, &schema)` for its public schemas. `JobsContract::typescript()` describes the Rust wire types, not the renamed MCP arguments. Keep runtime validation and use a lossless codec for full-width integers. See [generation details](../crates/opcon/README.md#validation-and-generation).
+1. **Move the declaration into the service module.** Reuse the application's DTOs and common error type. Import that contract into the test; remove the duplicate declaration.
+2. **Choose dispatch.** Plain `fn` generates `JobsSync` and `dispatch_sync`. Async and mixed methods generate `JobsAsync` and `dispatch_async`. With `tarpc` enabled, all-async services also retain tarpc APIs. Replace `#[tarpc::service]` with `#[opcon::service]`; do not stack them.
+3. **Choose every public interface.** Without a provider, operations appear on Rust, REPL, MCP, and JavaScript, but not CLI. Return an empty exposure vector for internal operations. `rename` takes the external name first. `fixed` rejects caller input; `default` fills omitted fields. See [exposure rules](../crates/opcon/README.md#providers-and-exposure).
+4. **Route discovery and calls together.** Use `JobsContract::registry().tools(Surface::Mcp)` for MCP discovery. Pass public tool names and arguments to `JobsContract::prepare`. Keep your CLI parser or use [generated commands](../crates/opcon/CLAP.md#api).
+5. **Validate, authorize, then dispatch.** Handle preparation errors before side effects. Check the caller's permission for the canonical operation and resource. Call `JobsContract::dispatch_sync(&mut handler, request)` for this synchronous example. Use `JobsContract::into_result` when the adapter needs a JSON result.
+6. **Generate client types if needed.** Enable `typescript`, remove the service opt-out, and add direct ts-rs with DTO `TS` derives. Use `registry.operations(surface)` and `typescript_binding(name, &schema)` for public schemas. `JobsContract::typescript()` describes canonical wire types, not renamed MCP arguments. Keep runtime validation and a lossless codec for full-width integers.
+
+The request and response enums, schemas, exposure rules, registry, and wire format do not depend on the dispatch backend.
+All adapters must use the same canonical operation for authorization.
+Tool names, fixed fields, and contract fingerprints do not grant permissions.
+Deserializing a request enum directly skips `prepare` and its exposure validation.
 
 ## Before removing the old definitions
 

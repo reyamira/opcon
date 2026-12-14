@@ -1,6 +1,35 @@
 # Changelog
 
-## 0.3.0
+## 0.4.0
+
+### Contract framework and optional backends
+
+- OpCon owns canonical `<Service>Request` and `<Service>Response` enums independently of tarpc.
+- Plain `fn` declarations generate `<Service>Sync` and `dispatch_sync`, without an async runtime.
+- All-async and mixed declarations generate `<Service>Async` and `dispatch_async`, preserving each method's declared sync or async form.
+- With `tarpc` enabled, all-async services retain their tarpc service, stub, client, and serve APIs. Mixed declarations are local only.
+- `#[opcon::service(sync)]` adds an all-sync handler to an async declaration.
+- Default features are empty. `tarpc`, `typescript`, and `clap` are independent and opt-in.
+- Default Rust-only contracts need neither tarpc nor ts-rs nor `TS` derives.
+- Use `#[opcon::service(typescript = false)]` or `tarpc = false` to suppress a backend per service during Cargo feature unification.
+- Generated RPC code uses `opcon::tarpc`. Existing consumers can retain direct tarpc dependencies.
+- Schemas, exposure rules, validation, wire format, CLI/MCP metadata, and fingerprints remain shared across backends.
+
+### Upgrade from 0.3
+
+**Breaking change:** OpCon no longer enables RPC or TypeScript automatically.
+To keep both APIs, update the dependency and keep your existing handlers and `TS` derives:
+
+```toml
+opcon = { version = "0.4", features = ["tarpc", "typescript"] }
+```
+
+If you use Clap, include `"clap"` in the list.
+For local Rust contracts, use `opcon = "0.4"` and remove unused tarpc and ts-rs dependencies and `TS` derives.
+`CONTRACT_VERSION` stays at `1`. Keep checking the fingerprint before mutations.
+See the [dependency guide](crates/opcon/README.md#dependencies-and-versions) and [dispatch guide](crates/opcon/README.md#synchronous-dispatch).
+
+## 0.3.0 (released)
 
 ### Migrate from Operation Contract
 
@@ -18,7 +47,7 @@ opcon = { version = "0.3", features = ["clap"] }
 ```
 
 Without a CLI, omit `features = ["clap"]`. Keep the other required dependencies and their exact generator version pins.
-See the [dependency guide](crates/opcon/README.md#dependencies-and-versions) for versions and features.
+See the [0.3.0 dependency guide](https://docs.rs/opcon/0.3.0/opcon/#dependencies-and-versions) for versions and features.
 For workspace commands, use `-p opcon` and `--features opcon/clap` instead of the old package name.
 
 The repository is now [reyamira/opcon](https://github.com/reyamira/opcon).

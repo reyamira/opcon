@@ -11,7 +11,7 @@ Default builds do not enable it or depend on Clap.
 Run these commands in the package that owns your CLI:
 
 ```sh
-cargo add opcon@0.3 --features clap
+cargo add opcon@0.4 --features clap
 cargo add clap@4.5
 ```
 
@@ -19,11 +19,11 @@ Equivalent manifest entries:
 
 ```toml
 [dependencies]
-opcon = { version = "0.3", features = ["clap"] }
+opcon = { version = "0.4", features = ["clap"] }
 clap = "4.5"
 ```
 
-If you also declare a service, include the [service macro dependencies](https://docs.rs/opcon/0.3.0/opcon/#dependencies-and-versions).
+If you also declare a service, include the [service macro dependencies](https://docs.rs/opcon/0.4.0/opcon/#dependencies-and-versions).
 
 ## API
 
@@ -151,28 +151,12 @@ Run the focused consumer tests with:
 cargo test -p opcon --features clap --test clap_consumer --test clap_sources
 ```
 
-## Migrating from 0.2 to 0.3
+## Migration
 
-Replace `operation-contract = { version = "0.2", features = ["clap"] }` with the `opcon` dependency shown above.
-Change `use operation_contract::clap::{Cli, Error, Invocation}` to `use opcon::clap::{Cli, Error, Invocation}`.
-Change other `operation_contract` paths to `opcon`, including `Registry`, `Surface`, and the `service` attribute.
-Update package selectors from `-p operation-contract` to `-p opcon`.
-Update checkout paths from `crates/operation-contract` to `crates/opcon`.
-Keep your direct `clap` dependency.
+From OpCon 0.3, keep the `clap` feature and the direct Clap dependency.
+The adapter API is unchanged. Enable `tarpc` and `typescript` separately if needed.
+See [Upgrading from 0.3](https://docs.rs/opcon/0.4.0/opcon/#upgrading-from-03).
+
+From `operation-contract` 0.2 or `operation-contract-clap` 0.1, use the dependencies above.
+Import `opcon::clap::{Cli, Error, Invocation}` instead of the old crate paths.
 The reserved `__operation_contract_` argument ID prefix remains unchanged.
-See the [core migration guide](https://docs.rs/opcon/0.3.0/opcon/#migrating-from-02-to-03) for version updates and fingerprint checks.
-
-The [published 0.2.0 adapter documentation](https://docs.rs/operation-contract/0.2.0/operation_contract/clap/)
-still describes `operation_contract::clap`.
-
-## Migrating from 0.1
-
-Version 0.2 replaced the `operation-contract-clap = "0.1"` dependency with the core crate's optional `clap` feature.
-Replace that dependency with the `opcon` dependency shown above.
-Change `use operation_contract_clap::{Cli, Error, Invocation}` to `use opcon::clap::{Cli, Error, Invocation}`.
-Keep a direct `clap` dependency when your application uses its builders or error types.
-The adapter API and parsing behavior did not change when it moved.
-
-The separate adapter crate is absent from the 0.2 workspace and the current workspace.
-There is no compatibility crate or re-export at the old path.
-The published 0.1 crates remain available on crates.io for existing consumers.
