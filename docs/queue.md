@@ -77,6 +77,7 @@ The schema lists only `action` and `title` as inputs and explicitly rejects `que
 An MCP adapter can prepare those arguments with
 `JobQueueContract::prepare(Surface::Mcp, "jobs", arguments)`.
 The example prints the metadata; it does not implement that adapter or an MCP server.
+For an rmcp server, the [rmcp adapter](../crates/opcon/RMCP.md) routes these tools and prepares their arguments.
 
 ## Try a rejected override
 
@@ -110,7 +111,7 @@ To run this example in your own project, use these dependencies:
 
 ```toml
 [dependencies]
-opcon = { version = "0.4", features = ["clap"] }
+opcon = { version = "0.5", features = ["clap"] }
 clap = "4.5"
 schemars = "=1.2.3"
 serde = { version = "1", features = ["derive"] }

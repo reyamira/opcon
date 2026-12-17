@@ -281,25 +281,12 @@ impl Registry {
 
     /// Grouped MCP-shaped tool definitions, including the action selector.
     pub fn tools(&self, surface: Surface) -> Value {
-        Value::Array(
-            self.tools
-                .get(&surface)
-                .into_iter()
-                .flat_map(|tools| tools.values())
-                .map(|tool| tool.definition.clone())
-                .collect(),
-        )
+        Value::Array(self.tool_definitions(&surface))
     }
 
     /// Public projected metadata. Fixed fields do not reappear in input schemas.
     pub fn operations(&self, surface: Surface) -> Value {
-        Value::Array(
-            self.projections
-                .iter()
-                .filter(|p| p.exposure.surface == surface)
-                .map(|p| self.metadata(p))
-                .collect(),
-        )
+        Value::Array(self.operation_metadata(&surface))
     }
 
     pub fn fingerprint(&self, surface: Surface) -> String {
@@ -309,8 +296,21 @@ impl Registry {
             .unwrap_or_else(|| format!("{:x}", Sha256::digest(b"operation-contract-v1-empty")))
     }
 
-    pub fn javascript_metadata(&self, surface: Surface) -> Value {
-        json!({"version": 1, "fingerprint": self.fingerprint(surface.clone()), "operations": self.operations(surface)})
+    pub(crate) fn tool_definitions(&self, surface: &Surface) -> Vec<Value> {
+        self.tools
+            .get(surface)
+            .into_iter()
+            .flat_map(|tools| tools.values())
+            .map(|tool| tool.definition.clone())
+            .collect()
+    }
+
+    pub(crate) fn operation_metadata(&self, surface: &Surface) -> Vec<Value> {
+        self.projections
+            .iter()
+            .filter(|p| &p.exposure.surface == surface)
+            .map(|p| self.metadata(p))
+            .collect()
     }
 
     pub fn prepare(

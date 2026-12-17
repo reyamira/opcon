@@ -11,7 +11,7 @@ Default builds do not enable it or depend on Clap.
 Run these commands in the package that owns your CLI:
 
 ```sh
-cargo add opcon@0.4 --features clap
+cargo add opcon@0.5 --features clap
 cargo add clap@4.5
 ```
 
@@ -19,11 +19,11 @@ Equivalent manifest entries:
 
 ```toml
 [dependencies]
-opcon = { version = "0.4", features = ["clap"] }
+opcon = { version = "0.5", features = ["clap"] }
 clap = "4.5"
 ```
 
-If you also declare a service, include the [service macro dependencies](https://docs.rs/opcon/0.4.0/opcon/#dependencies-and-versions).
+If you also declare a service, include the [service macro dependencies](https://docs.rs/opcon/0.5.0/opcon/#dependencies-and-versions).
 
 ## API
 
@@ -46,13 +46,12 @@ pub struct Invocation {
 `tool` and `arguments` retain public projected names. Grouped commands include
 `arguments.action`. Parsing takes the root matches, not the selected child.
 
-For fast startup, an application can generate `registry.operations(Surface::Cli)`
-and `registry.tools(Surface::Cli)` at build time. Serialize those existing JSON
-values and embed them with `include_str!`. Parse both with `serde_json::from_str`,
-then call `Cli::from_metadata(operations, tools)` instead of constructing the full
-registry at startup. Both constructors use the same command generation, schema
-validation, metadata checks, and unsupported-shape guards. Runtime preparation
-still belongs to the application's existing registry or adapter.
+For fast startup, an application can serialize `registry.manifest(Surface::Cli)`
+at build time and embed it with `include_str!`. Parse it as an `opcon::Manifest`,
+then call `Cli::from_metadata(Value::Array(manifest.operations), Value::Array(manifest.tools))`
+instead of constructing the full registry at startup. Both constructors use the
+same command generation, schema validation, metadata checks, and unsupported-shape
+guards. Runtime preparation still belongs to the application's existing registry or adapter.
 
 An independent application selects CLI exposures in its own registry, then adds
 its own context arguments and unrelated commands:
@@ -155,7 +154,7 @@ cargo test -p opcon --features clap --test clap_consumer --test clap_sources
 
 From OpCon 0.3, keep the `clap` feature and the direct Clap dependency.
 The adapter API is unchanged. Enable `tarpc` and `typescript` separately if needed.
-See [Upgrading from 0.3](https://docs.rs/opcon/0.4.0/opcon/#upgrading-from-03).
+See [Upgrading from 0.3](https://docs.rs/opcon/0.5.0/opcon/#upgrading-from-03).
 
 From `operation-contract` 0.2 or `operation-contract-clap` 0.1, use the dependencies above.
 Import `opcon::clap::{Cli, Error, Invocation}` instead of the old crate paths.

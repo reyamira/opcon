@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.5.0
+
+### rmcp adapter and portable manifests
+
+- The optional `rmcp` feature adds `opcon::rmcp`. `router(registry, surface)` returns rmcp tool routes built from the registry.
+- Each routed call is prepared before it reaches the application's `opcon::rmcp::Host`. The host still authorizes, decodes, dispatches, and handles cancellation.
+- `opcon::rmcp::reply` encodes results: objects as structured content, strings as text. Errors use the same rule with `isError`.
+- Tools carry their `ContractIdentity` in `_meta["io.github.reyamira.opcon/contract"]`. A call that sends a different identity there fails with `contract_mismatch` before the host runs.
+- `Registry::manifest(surface)` returns a serializable `Manifest` with version, surface, fingerprint, grouped tools, and operations. `Registry::identity(surface)` returns its `ContractIdentity`.
+- `CONTRACT_VERSION` stays at `1`. Fingerprints do not change.
+
+### Upgrade from 0.4
+
+**Breaking change:** `Registry::javascript_metadata(surface)` and the generated `<Service>Contract::javascript_metadata()` are removed.
+Use `registry.manifest(surface)` or `<Service>Contract::manifest(Surface::Javascript)`.
+The manifest JSON keeps `version`, `fingerprint`, and `operations`, and adds `surface` and `tools`.
+
 ## 0.4.0
 
 ### Contract framework and optional backends

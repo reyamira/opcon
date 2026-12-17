@@ -104,8 +104,15 @@ fn fingerprint_covers_fixed_bindings_and_discovery_projects_examples() {
         )
         .unwrap();
     assert_eq!(call.request["tenant"], 7);
-    let manifest = first.javascript_metadata(Surface::Mcp);
-    assert_eq!(manifest["fingerprint"], first.fingerprint(Surface::Mcp));
+    let manifest = first.manifest(Surface::Mcp);
+    let stored = serde_json::to_string(&manifest).unwrap();
+    let identity: opcon::ContractIdentity = serde_json::from_str(&stored).unwrap();
+    assert_eq!(identity, first.identity(Surface::Mcp));
+    assert_eq!(identity.fingerprint, first.fingerprint(Surface::Mcp));
+    assert_eq!(
+        serde_json::from_str::<opcon::Manifest>(&stored).unwrap(),
+        manifest
+    );
 }
 
 #[test]

@@ -9,7 +9,7 @@ RPC is optional. Your application owns transport, scheduling, and authorization.
 With Rust 1.93 or later, install a Rust-only contract:
 
 ```sh
-cargo add opcon@0.4
+cargo add opcon@0.5
 cargo add 'schemars@=1.2.3'
 cargo add serde@1 --features derive
 cargo add serde_json --features arbitrary_precision
@@ -19,7 +19,7 @@ The equivalent manifest is:
 
 ```toml
 [dependencies]
-opcon = "0.4"
+opcon = "0.5"
 schemars = "=1.2.3"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["arbitrary_precision"] }
@@ -34,8 +34,9 @@ It also accepts `derive = [Path, ...]` for additional envelope derives.
 | `tarpc` | No | RPC services and clients for all-async declarations; re-exports `opcon::tarpc` |
 | `typescript` | No | TypeScript derives and generation |
 | `clap` | No | Generated CLI commands through `opcon::clap` |
+| `rmcp` | No | Tool routes for an rmcp MCP server through `opcon::rmcp` |
 
-Default features are empty. The three features are independent.
+Default features are empty. The four features are independent.
 Rust-only contracts need neither tarpc nor ts-rs.
 Plain and async handlers can dispatch locally without an RPC backend.
 See [Upgrading from 0.3](#upgrading-from-03) to keep the previous APIs.
@@ -60,25 +61,39 @@ A fingerprint does not grant runtime authority.
 Enable `clap` and add a direct Clap dependency when your code uses its types:
 
 ```toml
-opcon = { version = "0.4", features = ["clap"] }
+opcon = { version = "0.5", features = ["clap"] }
 clap = "4.5"
 ```
 
 Add `tarpc` and `typescript` to that feature list if you also need those backends.
 The adapter lives at `opcon::clap`.
-The [Clap module guide](https://docs.rs/opcon/0.4.0/opcon/clap/) describes argument shapes, metadata, JSON files, and parsing limits.
-The [queue tutorial](https://github.com/reyamira/opcon/blob/v0.4.0/docs/queue.md) shows synchronous dispatch and MCP metadata:
+The [Clap module guide](https://docs.rs/opcon/0.5.0/opcon/clap/) describes argument shapes, metadata, JSON files, and parsing limits.
+The [queue tutorial](https://github.com/reyamira/opcon/blob/v0.5.0/docs/queue.md) shows synchronous dispatch and MCP metadata:
 
 ```sh
 cargo run -p opcon --features clap --example queue -- jobs enqueue --title report
 ```
+
+## Optional rmcp adapter
+
+Enable `rmcp` to serve a registry's tools from an rmcp server:
+
+```toml
+opcon = { version = "0.5", features = ["rmcp"] }
+rmcp = { version = "3.14", features = ["server", "macros"] }
+```
+
+`opcon::rmcp::router` builds the tool routes. The application implements `opcon::rmcp::Host`,
+which receives each prepared call with its rmcp request context.
+The application still authorizes, decodes, dispatches, and handles cancellation.
+The [rmcp module guide](RMCP.md) describes discovery, result encoding, and contract pinning.
 
 ## Upgrading from 0.3
 
 To keep both previous backends, use:
 
 ```toml
-opcon = { version = "0.4", features = ["tarpc", "typescript"] }
+opcon = { version = "0.5", features = ["tarpc", "typescript"] }
 ```
 
 Keep `"clap"` in the list if your application uses generated CLI commands.
@@ -88,11 +103,11 @@ For local Rust dispatch, remove unused backends, their direct dependencies, and 
 OpCon now generates the request and response enums itself. Their wire format is unchanged.
 `CONTRACT_VERSION` remains `1`. Check the version and fingerprint before mutations.
 
-For `operation-contract` 0.1 or 0.2, first follow the [package migration notes](https://github.com/reyamira/opcon/blob/v0.4.0/CHANGELOG.md#migrate-from-operation-contract).
+For `operation-contract` 0.1 or 0.2, first follow the [package migration notes](https://github.com/reyamira/opcon/blob/v0.5.0/CHANGELOG.md#migrate-from-operation-contract).
 
 ## Independent consumer
 
-This example uses `opcon = { version = "0.4", features = ["tarpc", "typescript"] }`.
+This example uses `opcon = { version = "0.5", features = ["tarpc", "typescript"] }`.
 It uses the generated tarpc handler trait and `Serve` implementation with OpCon's canonical request and response enums.
 The private `scope` field never becomes a public argument.
 The local state changes only after argument preparation succeeds.
@@ -284,14 +299,18 @@ Generated `<Service>Contract` methods include:
 - `decode(PreparedCall)` validates and decodes a canonical prepared call.
 - `into_result(response)` unwraps canonical response variants.
 - `typescript()` returns wire DTO declarations without file I/O when the feature and service setting enable it.
-- `javascript_metadata()` returns version, fingerprint, and projected operations.
+- `manifest(surface)` returns the portable contract manifest for one surface.
 
 The `typescript` feature also enables `typescript_binding`; Rust-only builds retain schemas and metadata without TypeScript dependencies.
 `Registry::tools(surface)` returns grouped MCP-shaped definitions.
 `Registry::operations(surface)` returns individual public action metadata.
 `Registry::fingerprint(surface)` reads the cached digest.
-`Registry::javascript_metadata(surface)` also includes full schemas.
-For a small binding handshake, use `CONTRACT_VERSION` and `fingerprint` directly.
+
+`Registry::manifest(surface)` returns a `Manifest`: version, surface, fingerprint, grouped tools, and operations.
+It serializes to flat JSON. Store it, ship it to clients, or load it without the Rust service.
+`Registry::identity(surface)` returns only the `ContractIdentity`: version, surface, and fingerprint.
+A stored manifest also deserializes as a `ContractIdentity`.
+Clients pin that identity and compare it before mutations. It does not grant authority.
 
 `typescript_binding(name, &schema)` generates projected structural aliases.
 It reuses the common `JsonValue` alias from `typescript()`.

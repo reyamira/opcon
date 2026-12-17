@@ -10,11 +10,16 @@
 #[cfg(feature = "clap")]
 pub mod clap;
 
+mod manifest;
 mod registry;
+/// MCP server adapter over rmcp, available with the `rmcp` feature.
+#[cfg(feature = "rmcp")]
+pub mod rmcp;
 mod schema;
 #[cfg(feature = "typescript")]
 mod typescript;
 
+pub use manifest::{ContractIdentity, Manifest};
 pub use opcon_macros::service;
 pub use registry::{Exposure, Operation, PreparedCall, Registry, Surface};
 pub use schema::SchemaValidator;
@@ -115,6 +120,13 @@ impl ContractError {
         Self::new(
             "invalid_response",
             "The response cannot be represented by the wire contract.",
+        )
+    }
+
+    pub fn contract_mismatch() -> Self {
+        Self::new(
+            "contract_mismatch",
+            "The pinned contract version or fingerprint does not match this service.",
         )
     }
 }

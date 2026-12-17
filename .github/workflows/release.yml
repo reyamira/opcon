@@ -40,6 +40,7 @@ jobs:
               . as $core |
               .features.default == []
               and .features.clap == ["dep:clap"]
+              and .features.rmcp == ["dep:rmcp"]
               and (.features.tarpc | sort) == ["dep:tarpc", "opcon-macros/tarpc"]
               and (.features.typescript | sort) == ["dep:ts-rs", "opcon-macros/typescript"]
               and all(["clap", "tarpc", "ts-rs"][];

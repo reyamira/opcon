@@ -336,8 +336,8 @@ fn contract(service: &Service<'_>, options: &Options) -> Tokens {
                 }
             }
             #ts_export
-            pub fn javascript_metadata() -> #core::serde_json::Value {
-                Self::registry().javascript_metadata(#core::Surface::Javascript)
+            pub fn manifest(surface: #core::Surface) -> #core::Manifest {
+                Self::registry().manifest(surface)
             }
             pub fn into_result(response: #response) -> ::core::result::Result<#core::JsonValue, #error> {
                 match response { #(#responses),* }

@@ -12,12 +12,12 @@
 
 ## Install
 
-**Upgrading from 0.3?** [Enable the backends you use](CHANGELOG.md#upgrade-from-03). OpCon 0.4 has no default features.
+**Upgrading from 0.4?** [Replace `javascript_metadata()` with `manifest(surface)`](CHANGELOG.md#upgrade-from-04).
 
 With Rust 1.93 or later, install the Rust-only contract in the package that declares your service:
 
 ```sh
-cargo add opcon@0.4
+cargo add opcon@0.5
 cargo add 'schemars@=1.2.3'
 cargo add serde@1 --features derive
 cargo add serde_json --features arbitrary_precision
@@ -28,9 +28,10 @@ The [API guide](crates/opcon/README.md#synchronous-dispatch) includes a complete
 
 | Optional feature | Adds | Installation |
 | --- | --- | --- |
-| `clap` | Generated CLI commands | `cargo add opcon@0.4 --features clap` |
-| `tarpc` | RPC clients and servers for all-async services | `cargo add opcon@0.4 --features tarpc` |
-| `typescript` | TypeScript bindings | `cargo add opcon@0.4 --features typescript` |
+| `clap` | Generated CLI commands | `cargo add opcon@0.5 --features clap` |
+| `rmcp` | MCP tool routes | `cargo add opcon@0.5 --features rmcp` |
+| `tarpc` | RPC clients and servers for all-async services | `cargo add opcon@0.5 --features tarpc` |
+| `typescript` | TypeScript bindings | `cargo add opcon@0.5 --features typescript` |
 
 Combine features as needed. Add `clap@4.5` if your code uses Clap types.
 For TypeScript, add `ts-rs@=12.0.1` and derive `TS` on your data types.
@@ -93,6 +94,7 @@ Interfaces can use different names, defaults, and fields.
 It returns OpCon's typed request enum, independent of RPC.
 
 **Your application owns execution.** OpCon does not start an MCP server, choose a transport, or authorize callers.
+The optional [rmcp adapter](crates/opcon/RMCP.md) supplies tool routes for an rmcp server that your application runs.
 Check permissions for the canonical operation and resource before dispatch.
 Exposure names, fixed fields, and fingerprints do not grant authority.
 

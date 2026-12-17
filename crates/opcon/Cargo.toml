@@ -18,6 +18,7 @@ default = []
 tarpc = ["dep:tarpc", "opcon-macros/tarpc"]
 typescript = ["dep:ts-rs", "opcon-macros/typescript"]
 clap = ["dep:clap"]
+rmcp = ["dep:rmcp"]
 
 [dependencies]
 opcon-macros.workspace = true
@@ -28,10 +29,17 @@ schemars.workspace = true
 jsonschema = { version = "=0.65.0", default-features = false, features = ["arbitrary-precision"] }
 tarpc = { workspace = true, optional = true }
 ts-rs = { workspace = true, optional = true }
+rmcp = { version = "3.14", default-features = false, features = ["server"], optional = true }
 sha2 = "0.10"
 
 [dev-dependencies]
 futures.workspace = true
+rmcp = { version = "3.14", default-features = false, features = ["client", "server", "macros"] }
+tokio = { version = "1", features = ["macros", "rt", "io-util", "time"] }
+
+[[test]]
+name = "rmcp_adapter"
+required-features = ["rmcp"]
 
 [[test]]
 name = "clap_consumer"
