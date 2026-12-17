@@ -10,6 +10,8 @@
 #[cfg(feature = "clap")]
 pub mod clap;
 
+pub mod conformance;
+
 mod manifest;
 mod registry;
 /// MCP server adapter over rmcp, available with the `rmcp` feature.
@@ -137,6 +139,42 @@ impl fmt::Display for ContractError {
     }
 }
 impl std::error::Error for ContractError {}
+
+/// Failure before dispatch. Contract errors and host denials stay distinct.
+///
+/// The policy error need not implement `From<ContractError>` or any wire trait.
+/// The host decides which denial details are safe to disclose.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum AuthorizationError<E> {
+    /// Preparation or typed decoding failed before the policy ran.
+    Contract(ContractError),
+    /// The host rejected a decoded request.
+    Denied(E),
+}
+
+impl<E> From<ContractError> for AuthorizationError<E> {
+    fn from(error: ContractError) -> Self {
+        Self::Contract(error)
+    }
+}
+
+impl<E> fmt::Display for AuthorizationError<E> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Contract(error) => error.fmt(f),
+            Self::Denied(_) => f.write_str("The host denied the request."),
+        }
+    }
+}
+
+impl<E: std::error::Error + 'static> std::error::Error for AuthorizationError<E> {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Contract(error) => Some(error),
+            Self::Denied(error) => Some(error),
+        }
+    }
+}
 
 /// Draft 2020-12 input schema, with nested references retained when recursive.
 pub fn input_schema<T: schemars::JsonSchema>() -> serde_json::Value {

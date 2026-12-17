@@ -112,6 +112,7 @@ pub struct PreparedCall {
 struct Canonical {
     operation: Operation,
     validator: Arc<SchemaValidator>,
+    output_validator: Arc<SchemaValidator>,
 }
 
 struct Projection {
@@ -186,7 +187,7 @@ impl Registry {
             let validator = validators.get(schema).map_err(|error| {
                 definition_context(error, &operation.name, "canonical input schema")
             })?;
-            validators.get(&operation.output_schema).map_err(|error| {
+            let output_validator = validators.get(&operation.output_schema).map_err(|error| {
                 definition_context(error, &operation.name, "successful output schema")
             })?;
             if let Some(actions) = definition.get("actionDefinitions") {
@@ -242,6 +243,7 @@ impl Registry {
             registry.canonical.push(Canonical {
                 operation,
                 validator,
+                output_validator,
             });
         }
         registry.build_tools(&mut validators)?;
@@ -277,6 +279,22 @@ impl Registry {
             .get(operation)
             .ok_or_else(ContractError::invalid_arguments)?;
         self.canonical[*index].validator.validate(request)
+    }
+
+    /// Validate a successful output by canonical operation name with its cached validator.
+    ///
+    /// Tool names and aliases are not accepted. Invalid outputs and unknown names
+    /// return a sanitized `ContractError::invalid_response()` without output details.
+    pub fn validate_output(&self, operation: &str, value: &Value) -> Result<(), ContractError> {
+        let index = self
+            .names
+            .get(operation)
+            .ok_or_else(ContractError::invalid_response)?;
+        if self.canonical[*index].output_validator.is_valid(value) {
+            Ok(())
+        } else {
+            Err(ContractError::invalid_response())
+        }
     }
 
     /// Grouped MCP-shaped tool definitions, including the action selector.

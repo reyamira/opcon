@@ -67,8 +67,8 @@ clap = "4.5"
 
 Add `tarpc` and `typescript` to that feature list if you also need those backends.
 The adapter lives at `opcon::clap`.
-The [Clap module guide](https://docs.rs/opcon/0.5.0/opcon/clap/) describes argument shapes, metadata, JSON files, and parsing limits.
-The [queue tutorial](https://github.com/reyamira/opcon/blob/v0.5.0/docs/queue.md) shows synchronous dispatch and MCP metadata:
+The [Clap module guide](https://docs.rs/opcon/0.5.1/opcon/clap/) describes argument shapes, metadata, JSON files, and parsing limits.
+The [queue tutorial](https://github.com/reyamira/opcon/blob/v0.5.1/docs/queue.md) shows synchronous dispatch and MCP metadata:
 
 ```sh
 cargo run -p opcon --features clap --example queue -- jobs enqueue --title report
@@ -103,7 +103,7 @@ For local Rust dispatch, remove unused backends, their direct dependencies, and 
 OpCon now generates the request and response enums itself. Their wire format is unchanged.
 `CONTRACT_VERSION` remains `1`. Check the version and fingerprint before mutations.
 
-For `operation-contract` 0.1 or 0.2, first follow the [package migration notes](https://github.com/reyamira/opcon/blob/v0.5.0/CHANGELOG.md#migrate-from-operation-contract).
+For `operation-contract` 0.1 or 0.2, first follow the [package migration notes](https://github.com/reyamira/opcon/blob/v0.5.1/CHANGELOG.md#migrate-from-operation-contract).
 
 ## Independent consumer
 
@@ -218,9 +218,21 @@ impl CounterSync for Local {
 }
 
 let mut local = Local(0);
-let request = CounterContract::prepare(Surface::Rust, "add", json!({"amount": 3})).unwrap();
+let max_increment = 5;
+let request = CounterContract::prepare_authorized(
+    Surface::Rust, "add", json!({"amount": 3}), |request| {
+        let CounterRequest::Add { request } = request;
+        if request.amount > max_increment {
+            return Err("permission_denied");
+        }
+        Ok(())
+    },
+).unwrap();
+let operation = CounterContract::operation_name(&request);
 let response = CounterContract::dispatch_sync(&mut local, request);
 assert!(matches!(response, CounterResponse::Add(Ok(3))));
+let value = CounterContract::into_result(response).unwrap();
+CounterContract::registry().validate_output(operation, &value).unwrap();
 ```
 
 For a Unix stream, your application defines message framing and encoding.
@@ -242,6 +254,26 @@ All-sync declarations use `<Service>Sync`, not a tarpc service.
 Use `#[opcon::service(sync)]` on an async declaration to also generate an all-sync `<Service>Sync` and `dispatch_sync`.
 All dispatch paths share the same canonical request and response enums, registry, validation, schemas, and exposure rules.
 Dispatch does not prepare arguments or authorize callers.
+
+## Authorize decoded requests
+
+For public arguments, use `prepare_authorized(surface, tool, arguments, policy)`.
+It applies the same exposure rules and typed decoding as `prepare`.
+For a call from the rmcp router, use `decode_authorized(call.prepared, policy)`.
+Like `decode`, it checks the canonical operation, variant, and request before decoding.
+It cannot prove which surface produced a `PreparedCall`.
+Never accept a caller-supplied `PreparedCall` as proof of exposure.
+
+Both methods call `policy(&request)` once after successful decoding.
+The closure can borrow caller context and inspect nested arguments.
+On success, the method returns the same typed request without dispatching it.
+`AuthorizationError::Contract` contains a preparation or decoding error.
+`AuthorizationError::Denied` retains the host's error without conversion. Its `Display` implementation hides the denial details.
+The host decides what to disclose to callers.
+
+`operation_name(&request)` returns the canonical name, not the tool or action.
+If you receive a typed request directly, apply the same host policy before dispatch.
+Neither local dispatch nor tarpc automatically runs the policy.
 
 ## Providers and exposure
 
@@ -291,6 +323,58 @@ Canonical validation enforces complete constraints after bindings, defaults, and
 The immutable registry shares compiled validators for identical schemas.
 No call compiles or copies a schema.
 Public `ContractError` diagnostics do not include submitted values or raw validator errors.
+
+`registry.validate_output(operation, &value)` checks a successful JSON payload against the cached serialization schema.
+Pass the canonical operation name and the unwrapped result, not the transport envelope.
+An unknown name or invalid payload returns `invalid_response` without including private data.
+`JsonValue` accepts any JSON value.
+Handler errors, `into_result`, and `rmcp::reply` do not automatically run this check.
+An invalid response does not mean that a mutation failed.
+
+## Cross-interface tests
+
+Use `opcon::conformance::Case` to give different public calls one expected canonical request or failure.
+`case.check(registry)` tests preparation and validates any example output without running a handler.
+`case.check_with(registry, invoke)` also checks actual successful payloads or the failure stage and code.
+The callback receives the public `Call` and the validated `PreparedCall`.
+It supplies the application's policy, dispatch, and side-effect checks.
+Use `opcon::conformance::INTEGER_TOKENS` to exercise full-width integer codecs in both directions.
+
+For example, this fixture compares a grouped CLI action with a flat MCP tool.
+The fixture stores JSON payloads as text so that clients can use their own lossless codec.
+
+```rust
+use opcon::{Exposure, Operation, Registry, Surface, conformance::Case};
+use serde_json::json;
+
+let registry = Registry::new(vec![Operation::new(
+    "enqueue", "Enqueue",
+    json!({"name":"enqueue", "inputSchema":{
+        "type":"object", "required":["title"], "properties":{"title":{"type":"string"}}
+    }}),
+    json!({"type":"integer"}),
+    vec![
+        Exposure::new(Surface::Cli, "jobs").action("enqueue"),
+        Exposure::new(Surface::Mcp, "add_job").rename("summary", "title"),
+    ],
+)]).unwrap();
+
+let case: Case = serde_json::from_value(json!({
+    "calls": [
+        {"surface":"cli", "tool":"jobs", "arguments":r#"{"action":"enqueue","title":"report"}"#},
+        {"surface":"mcp", "tool":"add_job", "arguments":r#"{"summary":"report"}"#}
+    ],
+    "expected":{"success":{
+        "operation":"enqueue", "request":r#"{"title":"report"}"#, "output":"1"
+    }}
+})).unwrap();
+case.check(&registry).unwrap();
+```
+
+For rejection cases, use an expectation such as `{"failure":{"stage":"prepare","code":"invalid_arguments"}}`.
+Use `check_with` for failures after preparation.
+
+## Generated methods
 
 Generated `<Service>Contract` methods include:
 

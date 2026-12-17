@@ -26,4 +26,4 @@ The generated derives use Serde and Schemars directly.
 All backends share the same contract and wire format.
 Exposure rules shape public arguments; they do not authenticate callers or authorize dispatch.
 The core crate pins the matching macro version.
-Start with `cargo add opcon@0.5`. See the [core guide](https://docs.rs/opcon/0.5.0/opcon/) for dependencies, dispatch examples, and migration instructions.
+Start with `cargo add opcon@0.5`. See the [core guide](https://docs.rs/opcon/0.5.1/opcon/) for dependencies, dispatch examples, and migration instructions.

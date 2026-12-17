@@ -23,7 +23,7 @@ opcon = { version = "0.5", features = ["clap"] }
 clap = "4.5"
 ```
 
-If you also declare a service, include the [service macro dependencies](https://docs.rs/opcon/0.5.0/opcon/#dependencies-and-versions).
+If you also declare a service, include the [service macro dependencies](https://docs.rs/opcon/0.5.1/opcon/#dependencies-and-versions).
 
 ## API
 
@@ -154,7 +154,7 @@ cargo test -p opcon --features clap --test clap_consumer --test clap_sources
 
 From OpCon 0.3, keep the `clap` feature and the direct Clap dependency.
 The adapter API is unchanged. Enable `tarpc` and `typescript` separately if needed.
-See [Upgrading from 0.3](https://docs.rs/opcon/0.5.0/opcon/#upgrading-from-03).
+See [Upgrading from 0.3](https://docs.rs/opcon/0.5.1/opcon/#upgrading-from-03).
 
 From `operation-contract` 0.2 or `operation-contract-clap` 0.1, use the dependencies above.
 Import `opcon::clap::{Cli, Error, Invocation}` instead of the old crate paths.

@@ -299,3 +299,77 @@ fn tool_envelopes_intersect_object_type_without_changing_canonical_schemas() {
         }
     }
 }
+
+#[test]
+fn output_validation_selects_the_success_schema_and_redacts_nested_errors() {
+    let mut record = operation(exposed());
+    record.output_schema = json!({
+        "type":"object",
+        "properties":{"receipt":{"$ref":"#/$defs/receipt"}},
+        "required":["receipt"],
+        "additionalProperties":false,
+        "$defs":{"receipt":{
+            "type":"object",
+            "properties":{
+                "amount":{"type":"integer","minimum":0},
+                "status":{"const":"PRIVATE-SCHEMA"}
+            },
+            "required":["amount","status"],
+            "additionalProperties":false
+        }}
+    });
+    let mut finished = operation(exposed());
+    finished.name = "finished".into();
+    finished.variant = "Finished".into();
+    finished.definition["name"] = json!("finished");
+    finished.output_schema = json!({"type":"null"});
+    finished.exposures.clear();
+    let registry = Registry::new(vec![record, finished]).unwrap();
+    let receipt = json!({"receipt":{"amount":2,"status":"PRIVATE-SCHEMA"}});
+    assert_eq!(registry.validate_output("record", &receipt), Ok(()));
+    assert_eq!(registry.validate_output("finished", &Value::Null), Ok(()));
+    assert_eq!(
+        registry.validate_output("finished", &receipt),
+        Err(opcon::ContractError::invalid_response())
+    );
+    for value in [
+        json!({"receipt":{"amount":"PRIVATE-OUTPUT","status":"PRIVATE-SCHEMA"}}),
+        json!({"receipt":{"amount":2,"status":"PRIVATE-OUTPUT"}}),
+        json!({"receipt":{"amount":-1,"status":"PRIVATE-SCHEMA"}}),
+        json!({"receipt":{"amount":2}}),
+        json!({"receipt":{"amount":2,"status":"PRIVATE-SCHEMA","PRIVATE-FIELD":true}}),
+        json!({"amount":2,"tenant":7}),
+        Value::Null,
+    ] {
+        assert_eq!(
+            registry.validate_output("record", &value),
+            Err(opcon::ContractError::invalid_response())
+        );
+    }
+}
+
+#[test]
+fn output_validation_rejects_unknown_names_and_tool_aliases() {
+    let registry = Registry::new(vec![operation(exposed())]).unwrap();
+    for name in ["PRIVATE-OPERATION", "ledger", "ledger.record", "Record"] {
+        assert_eq!(
+            registry.validate_output(name, &json!({"PRIVATE-OUTPUT":true})),
+            Err(opcon::ContractError::invalid_response())
+        );
+    }
+}
+
+#[test]
+fn open_output_accepts_null_and_other_json_values() {
+    let registry = Registry::new(vec![operation(exposed())]).unwrap();
+    for value in [
+        Value::Null,
+        json!(false),
+        json!(2),
+        json!("text"),
+        json!([]),
+        json!({"nested":[null, {"amount":"not an input"}]}),
+    ] {
+        assert_eq!(registry.validate_output("record", &value), Ok(()));
+    }
+}

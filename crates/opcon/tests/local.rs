@@ -1,5 +1,5 @@
 //! Local contracts need neither tarpc dispatch nor TypeScript DTO derives.
-use opcon::{ContractError, Exposure, Surface};
+use opcon::{AuthorizationError, ContractError, Exposure, Surface};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -165,4 +165,146 @@ fn dispatch_modes_share_exposure_validation_and_fingerprints() {
             );
         }
     }
+}
+
+#[test]
+fn authorization_receives_typed_canonical_requests_without_dispatching() {
+    let mut ledger = Ledger::default();
+    let mut policy_calls = 0;
+    let expected_scope = String::from("private");
+    let request = PlainLedgerContract::prepare_authorized(
+        Surface::Mcp,
+        "ledger",
+        json!({"action":"adjust", "amount":4}),
+        |request| {
+            policy_calls += 1;
+            assert_eq!(PlainLedgerContract::operation_name(request), "adjust");
+            let PlainLedgerRequest::Adjust { request } = request else {
+                panic!("expected the canonical adjustment");
+            };
+            assert_eq!(request.delta, 4);
+            assert_eq!(request.scope, expected_scope);
+            drop(expected_scope);
+            Ok::<(), ()>(())
+        },
+    )
+    .unwrap();
+    assert_eq!(policy_calls, 1);
+    assert_eq!(PlainLedgerContract::operation_name(&request), "adjust");
+    assert_eq!(ledger.count, 0);
+    assert!(matches!(
+        PlainLedgerContract::dispatch_sync(&mut ledger, request),
+        PlainLedgerResponse::Adjust(Ok(Balance { count: 4 }))
+    ));
+
+    let prepared = PlainLedgerContract::registry()
+        .prepare(Surface::Rust, "snapshot", json!({}))
+        .unwrap();
+    let request = PlainLedgerContract::decode_authorized(prepared, |request| {
+        policy_calls += 1;
+        assert_eq!(PlainLedgerContract::operation_name(request), "snapshot");
+        assert!(matches!(
+            request,
+            PlainLedgerRequest::Snapshot { request: Empty {} }
+        ));
+        Ok::<(), ()>(())
+    })
+    .unwrap();
+    assert_eq!(policy_calls, 2);
+    assert_eq!(PlainLedgerContract::operation_name(&request), "snapshot");
+    assert_eq!(ledger.count, 4);
+}
+
+#[test]
+fn authorization_denial_preserves_host_errors_and_prevents_handler_effects() {
+    // A host error needs no Debug, Display, Error, serialization, or 'static bound.
+    struct HostDenial<'a> {
+        reason: &'a str,
+    }
+
+    let reason = String::from("this ledger is read-only");
+    let mut ledger = Ledger::default();
+    let mut policy_calls = 0;
+    let mut deny = |request: &PlainLedgerRequest| {
+        policy_calls += 1;
+        assert_eq!(PlainLedgerContract::operation_name(request), "adjust");
+        Err(HostDenial { reason: &reason })
+    };
+    let denied = PlainLedgerContract::prepare_authorized(
+        Surface::Mcp,
+        "ledger",
+        json!({"action":"adjust", "amount":4}),
+        &mut deny,
+    )
+    .map(|request| PlainLedgerContract::dispatch_sync(&mut ledger, request));
+    match denied {
+        Err(AuthorizationError::Denied(error)) => assert_eq!(error.reason, reason),
+        _ => panic!("expected the host denial"),
+    }
+    assert_eq!(ledger.count, 0);
+
+    let prepared = PlainLedgerContract::registry()
+        .prepare(
+            Surface::Mcp,
+            "ledger",
+            json!({"action":"adjust", "amount":4}),
+        )
+        .unwrap();
+    let denied = PlainLedgerContract::decode_authorized(prepared, deny)
+        .map(|request| PlainLedgerContract::dispatch_sync(&mut ledger, request));
+    match denied {
+        Err(AuthorizationError::Denied(error)) => assert_eq!(error.reason, reason),
+        _ => panic!("expected the host denial"),
+    }
+    assert_eq!(policy_calls, 2);
+    assert_eq!(ledger.count, 0);
+}
+
+#[test]
+fn authorization_skips_policy_for_invalid_arguments_and_forged_prepared_calls() {
+    let mut policy_calls = 0;
+    for (tool, arguments) in [
+        ("missing", json!({})),
+        ("ledger", json!({"action":"missing", "amount":1})),
+        ("ledger", json!({"action":"adjust", "amount":"invalid"})),
+        (
+            "ledger",
+            json!({"action":"adjust", "amount":1, "scope":"public"}),
+        ),
+    ] {
+        let result = PlainLedgerContract::prepare_authorized(Surface::Mcp, tool, arguments, |_| {
+            policy_calls += 1;
+            Ok::<(), ()>(())
+        });
+        assert!(matches!(result, Err(AuthorizationError::Contract(_))));
+    }
+
+    let prepared = PlainLedgerContract::registry()
+        .prepare(
+            Surface::Mcp,
+            "ledger",
+            json!({"action":"adjust", "amount":1}),
+        )
+        .unwrap();
+    let mut unknown_operation = prepared.clone();
+    unknown_operation.operation = "missing".into();
+    let mut mismatched_variant = prepared.clone();
+    mismatched_variant.variant = "Snapshot".into();
+    let mut invalid_request = prepared.clone();
+    invalid_request.request["delta"] = json!("invalid");
+    let mut unknown_field = prepared;
+    unknown_field.request["extra"] = json!(true);
+    for prepared in [
+        unknown_operation,
+        mismatched_variant,
+        invalid_request,
+        unknown_field,
+    ] {
+        let result = PlainLedgerContract::decode_authorized(prepared, |_| {
+            policy_calls += 1;
+            Ok::<(), ()>(())
+        });
+        assert!(matches!(result, Err(AuthorizationError::Contract(_))));
+    }
+    assert_eq!(policy_calls, 0);
 }

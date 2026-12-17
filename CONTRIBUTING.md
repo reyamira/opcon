@@ -117,7 +117,7 @@ Unless explicitly stated otherwise, contributions are dual-licensed under MIT or
 ## Preparing a release
 
 Keep `workspace.package.version` and the exact `opcon-macros` dependency version in the root `Cargo.toml` in sync.
-For example, use `version = "=0.5.0"` and `default-features = false` alongside the macro crate's local path for 0.5.0.
+For example, use `version = "=0.5.1"` and `default-features = false` alongside the macro crate's local path for 0.5.1.
 The workspace contains only `opcon` and `opcon-macros`, under `crates/opcon` and `crates/opcon-macros`.
 Both packages must use the repository URL `https://github.com/reyamira/opcon`.
 Keep the exact `schemars`, `tarpc`, and `ts-rs` version requirements from the [dependency guide](crates/opcon/README.md#dependencies-and-versions).

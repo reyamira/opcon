@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.1
+
+- `Registry::validate_output` checks successful JSON payloads against cached operation schemas.
+- Generated contracts add `operation_name`, `prepare_authorized`, and `decode_authorized`. The host supplies the policy and keeps its denial error.
+- `opcon::conformance` provides portable cross-interface test cases and lossless integer test tokens.
+- Existing dispatch, wire formats, fingerprints, and `CONTRACT_VERSION` are unchanged.
+
 ## 0.5.0
 
 ### rmcp adapter and portable manifests

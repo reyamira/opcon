@@ -148,6 +148,10 @@ fn operation_options(attrs: &mut Vec<Attribute>) -> syn::Result<OperationOptions
 /// If any method is async, implement `<Service>Async` and use `dispatch_async`.
 /// `sync` adds a synchronous alternative to an async declaration.
 ///
+/// `operation_name` identifies a typed request by its canonical operation.
+/// `prepare_authorized` and `decode_authorized` run host policy once after
+/// validation and typed decoding. They return the request without dispatching it.
+///
 /// The `tarpc` feature also supplies RPC clients and servers for all-async
 /// declarations. The `typescript` feature adds TS derives and `typescript()`.
 /// Use `tarpc = false` or `typescript = false` to opt out per service.
@@ -296,6 +300,10 @@ fn contract(service: &Service<'_>, options: &Options) -> Tokens {
         let (variant, input) = (&m.variant, m.input);
         quote! { #variant { request: #input } }
     });
+    let operation_names = methods.iter().map(|m| {
+        let (variant, operation) = (&m.variant, &m.operation);
+        quote! { #request::#variant { .. } => #operation }
+    });
     let responses_enum = methods.iter().map(|m| {
         let (variant, output) = (&m.variant, m.output);
         quote! { #variant(#output) }
@@ -321,6 +329,10 @@ fn contract(service: &Service<'_>, options: &Options) -> Tokens {
             pub fn registry() -> &'static #core::Registry {
                 Self::try_registry().expect("invalid operation contract definition")
             }
+            /// Return the canonical operation, independent of its surface tool or action.
+            pub fn operation_name(request: &#request) -> &'static str {
+                match request { #(#operation_names),* }
+            }
             pub fn prepare(surface: #core::Surface, tool: &str, arguments: #core::serde_json::Value) -> ::core::result::Result<#request, #core::ContractError> {
                 let registry = Self::try_registry().map_err(::core::clone::Clone::clone)?;
                 Self::decode_validated(registry.prepare(surface, tool, arguments)?)
@@ -328,6 +340,35 @@ fn contract(service: &Service<'_>, options: &Options) -> Tokens {
             pub fn decode(prepared: #core::PreparedCall) -> ::core::result::Result<#request, #core::ContractError> {
                 Self::try_registry().map_err(::core::clone::Clone::clone)?.validate_prepared(&prepared)?;
                 Self::decode_validated(prepared)
+            }
+            /// Validate and decode surface arguments, then call host policy exactly once.
+            ///
+            /// Policy sees the canonical typed request, including exposure transformations.
+            /// Contract failures skip policy. Denial returns the host error without dispatch.
+            pub fn prepare_authorized<__OpconAuthorizationError>(
+                surface: #core::Surface,
+                tool: &str,
+                arguments: #core::serde_json::Value,
+                authorize: impl ::core::ops::FnOnce(&#request) -> ::core::result::Result<(), __OpconAuthorizationError>,
+            ) -> ::core::result::Result<#request, #core::AuthorizationError<__OpconAuthorizationError>> {
+                Self::authorize_decoded(Self::prepare(surface, tool, arguments)?, authorize)
+            }
+            /// Revalidate and decode a prepared call, then call host policy exactly once.
+            ///
+            /// Contract failures skip policy. Denial returns the host error without dispatch.
+            /// As with `decode`, surface exposure checks belong to `prepare`.
+            pub fn decode_authorized<__OpconAuthorizationError>(
+                prepared: #core::PreparedCall,
+                authorize: impl ::core::ops::FnOnce(&#request) -> ::core::result::Result<(), __OpconAuthorizationError>,
+            ) -> ::core::result::Result<#request, #core::AuthorizationError<__OpconAuthorizationError>> {
+                Self::authorize_decoded(Self::decode(prepared)?, authorize)
+            }
+            fn authorize_decoded<__OpconAuthorizationError>(
+                request: #request,
+                authorize: impl ::core::ops::FnOnce(&#request) -> ::core::result::Result<(), __OpconAuthorizationError>,
+            ) -> ::core::result::Result<#request, #core::AuthorizationError<__OpconAuthorizationError>> {
+                authorize(&request).map_err(#core::AuthorizationError::Denied)?;
+                ::core::result::Result::Ok(request)
             }
             fn decode_validated(prepared: #core::PreparedCall) -> ::core::result::Result<#request, #core::ContractError> {
                 match prepared.operation.as_str() {

@@ -47,8 +47,9 @@ or merge them with the application's own routes.
 - **Pinning** is optional for clients. A call that sends `_meta[CONTRACT_META]`
   must match the server's identity exactly. Otherwise the result is `contract_mismatch`,
   and the host is not called.
-- **The host** receives a prepared, unauthorized call. Authorize `call.prepared.operation`,
-  decode it with the generated contract, and dispatch it.
+- **The host** receives a prepared, unauthorized call.
+  Use the generated `decode_authorized(call.prepared, policy)` to check the decoded request before dispatch.
+  The policy can inspect the canonical operation and its arguments.
   `call.context.ct` is cancelled when the client cancels the request.
   The host can return any rmcp response, such as a task envelope.
 
