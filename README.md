@@ -26,7 +26,7 @@ cargo add serde_json --features arbitrary_precision
 Plain `fn` declarations generate synchronous dispatch without tarpc, ts-rs, or an async runtime.
 The [API guide](crates/opcon/README.md#synchronous-dispatch) includes a complete example.
 
-In this checkout, [embedded tools](crates/opcon/README.md#embedded-tools) let an agent, script, or command palette borrow a surface's tools and prepare calls without a server.
+Since 0.5.2, [embedded tools](crates/opcon/README.md#embedded-tools) let an agent, script, or command palette borrow a surface's tools and prepare calls without a server.
 
 | Optional feature | Adds | Installation |
 | --- | --- | --- |

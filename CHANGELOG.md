@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.2
 
 - `Registry::iter_tools` and `Registry::tool` borrow tool definitions and their projected operations by surface. `ToolRef::prepare` validates a call against the selected tool without another lookup.
 

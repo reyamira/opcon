@@ -67,8 +67,8 @@ clap = "4.5"
 
 Add `tarpc` and `typescript` to that feature list if you also need those backends.
 The adapter lives at `opcon::clap`.
-The [Clap module guide](https://docs.rs/opcon/0.5.1/opcon/clap/) describes argument shapes, metadata, JSON files, and parsing limits.
-The [queue tutorial](https://github.com/reyamira/opcon/blob/v0.5.1/docs/queue.md) shows synchronous dispatch and MCP metadata:
+The [Clap module guide](https://docs.rs/opcon/0.5.2/opcon/clap/) describes argument shapes, metadata, JSON files, and parsing limits.
+The [queue tutorial](https://github.com/reyamira/opcon/blob/v0.5.2/docs/queue.md) shows synchronous dispatch and MCP metadata:
 
 ```sh
 cargo run -p opcon --features clap --example queue -- jobs enqueue --title report
@@ -103,7 +103,7 @@ For local Rust dispatch, remove unused backends, their direct dependencies, and 
 OpCon now generates the request and response enums itself. Their wire format is unchanged.
 `CONTRACT_VERSION` remains `1`. Check the version and fingerprint before mutations.
 
-For `operation-contract` 0.1 or 0.2, first follow the [package migration notes](https://github.com/reyamira/opcon/blob/v0.5.1/CHANGELOG.md#migrate-from-operation-contract).
+For `operation-contract` 0.1 or 0.2, first follow the [package migration notes](https://github.com/reyamira/opcon/blob/v0.5.2/CHANGELOG.md#migrate-from-operation-contract).
 
 ## Independent consumer
 
