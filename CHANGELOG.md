@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `Registry::iter_tools` and `Registry::tool` borrow tool definitions and their projected operations by surface. `ToolRef::prepare` validates a call against the selected tool without another lookup.
+
 ## 0.5.1
 
 - `Registry::validate_output` checks successful JSON payloads against cached operation schemas.

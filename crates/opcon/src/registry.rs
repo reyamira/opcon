@@ -1,3 +1,7 @@
+mod views;
+
+pub use views::{OperationRef, ToolRef};
+
 use crate::{ContractError, SchemaValidator};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
@@ -125,10 +129,19 @@ struct Projection {
     metadata: Value,
 }
 
+#[derive(Default)]
 struct Tool {
     flat: Option<usize>,
     actions: BTreeMap<String, usize>,
-    definition: Value,
+    description: String,
+    input_schema: Value,
+    annotations: Map<String, Value>,
+}
+
+impl Tool {
+    fn indices(&self) -> impl Iterator<Item = usize> {
+        self.flat.into_iter().chain(self.actions.values().copied())
+    }
 }
 
 /// Immutable compiled contracts. Construction fails before a call can dispatch.
@@ -218,11 +231,7 @@ impl Registry {
                     .entry(exposure.surface.clone())
                     .or_default()
                     .entry(exposure.tool.clone())
-                    .or_insert_with(|| Tool {
-                        flat: None,
-                        actions: BTreeMap::new(),
-                        definition: Value::Null,
-                    });
+                    .or_default();
                 if let Some(action) = &exposure.action {
                     if tool.flat.is_some()
                         || tool
@@ -315,11 +324,15 @@ impl Registry {
     }
 
     pub(crate) fn tool_definitions(&self, surface: &Surface) -> Vec<Value> {
-        self.tools
-            .get(surface)
-            .into_iter()
-            .flat_map(|tools| tools.values())
-            .map(|tool| tool.definition.clone())
+        self.iter_tools(surface)
+            .map(|tool| {
+                json!({
+                    "name": tool.name(),
+                    "description": tool.description(),
+                    "inputSchema": tool.input_schema(),
+                    "annotations": tool.annotations(),
+                })
+            })
             .collect()
     }
 
@@ -337,16 +350,17 @@ impl Registry {
         tool: &str,
         arguments: Value,
     ) -> Result<PreparedCall, ContractError> {
-        let tool = self
-            .tools
-            .get(&surface)
-            .and_then(|tools| tools.get(tool))
+        self.tool(&surface, tool)
             .ok_or_else(|| {
                 ContractError::new(
                     "unknown_operation",
                     "The operation is not exposed on this surface.",
                 )
-            })?;
+            })?
+            .prepare(arguments)
+    }
+
+    fn prepare_tool(&self, tool: &Tool, arguments: Value) -> Result<PreparedCall, ContractError> {
         let mut arguments = arguments;
         let object = arguments
             .as_object_mut()
@@ -443,12 +457,7 @@ impl Registry {
 
     fn build_tools(&mut self, validators: &mut ValidatorCache) -> Result<(), ContractError> {
         for tool in self.tools.values_mut().flat_map(|tools| tools.values_mut()) {
-            let indices: Vec<_> = tool
-                .flat
-                .into_iter()
-                .chain(tool.actions.values().copied())
-                .collect();
-            let first = &self.projections[indices[0]];
+            let first = &self.projections[tool.indices().next().expect("tool has an exposure")];
             let operation = &self.canonical[first.operation].operation;
             let description = operation
                 .definition
@@ -466,7 +475,7 @@ impl Registry {
                 first.schema.clone()
             } else {
                 let mut branches = Vec::new();
-                for index in indices {
+                for index in tool.indices() {
                     let projection = &self.projections[index];
                     let mut schema = projection.schema.clone();
                     add_action(
@@ -495,12 +504,13 @@ impl Registry {
                 .unwrap_or_default();
             annotations.insert(
                 "readOnlyHint".into(),
-                json!(tool.actions.values().chain(tool.flat.iter()).all(|index| {
-                    read_only(&self.projections[*index].metadata).unwrap_or(false)
+                json!(tool.indices().all(|index| {
+                    read_only(&self.projections[index].metadata).unwrap_or(false)
                 })),
             );
-            tool.definition = json!({"name": first.exposure.tool, "description": description,
-                "inputSchema": schema, "annotations": annotations});
+            tool.description = description.to_owned();
+            tool.input_schema = schema;
+            tool.annotations = annotations;
         }
         Ok(())
     }

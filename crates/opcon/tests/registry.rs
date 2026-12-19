@@ -373,3 +373,113 @@ fn open_output_accepts_null_and_other_json_values() {
         assert_eq!(registry.validate_output("record", &value), Ok(()));
     }
 }
+
+#[test]
+fn borrowed_tools_keep_surface_bindings_after_lookup_keys_are_dropped() {
+    let mut record = operation(exposed());
+    record.exposures.push(
+        Exposure::new(Surface::Named("embedded".into()), "ledger")
+            .fixed("tenant", json!(9))
+            .rename("total", "amount")
+            .fields(["total"]),
+    );
+    let registry = Registry::new(vec![record]).unwrap();
+    let flat: opcon::ToolRef<'_> = {
+        let surface = Surface::Named("embedded".into());
+        let name = String::from("ledger");
+        registry.tool(&surface, &name).unwrap()
+    };
+    let mut grouped_tools = {
+        let surface = Surface::Mcp;
+        registry.iter_tools(&surface)
+    };
+    let grouped = grouped_tools.next().unwrap();
+    let flat_operation: opcon::OperationRef<'_> = flat.operations().next().unwrap();
+    let grouped_operation = grouped.operations().next().unwrap();
+
+    assert_eq!(flat.surface(), &Surface::Named("embedded".into()));
+    assert_eq!(grouped.surface(), &Surface::Mcp);
+    assert_eq!((flat.name(), grouped.name()), ("ledger", "ledger"));
+    assert_eq!(flat_operation.action(), None);
+    assert_eq!(grouped_operation.action(), Some("record"));
+    let flat_call = flat.prepare(json!({"total":2})).unwrap();
+    let grouped_call = grouped
+        .prepare(json!({"action":"record","amount":2}))
+        .unwrap();
+    assert_eq!(flat_call.operation, "record");
+    assert_eq!(grouped_call.operation, "record");
+    assert_eq!(flat_call.request, json!({"amount":2,"tenant":9}));
+    assert_eq!(grouped_call.request, json!({"amount":2,"tenant":7}));
+    assert!(registry.tool(&Surface::Cli, "ledger").is_none());
+    assert!(registry.tool(&Surface::Mcp, "missing").is_none());
+}
+
+#[test]
+fn borrowed_grouped_metadata_keeps_action_contracts_separate() {
+    let mut record = operation(exposed());
+    record.output_schema = json!({"type":"string"});
+    let mut inspect = operation(exposed().action("peek"));
+    inspect.name = "inspect".into();
+    inspect.variant = "Inspect".into();
+    inspect.definition["name"] = json!("inspect");
+    inspect.definition["description"] = json!("Inspect an amount.");
+    inspect.definition["readOnly"] = json!(true);
+    inspect.definition["annotations"] = json!({"readOnlyHint":true});
+    inspect.definition["toolDescription"] = json!("Manage amounts.");
+    inspect.output_schema = json!({"type":"integer"});
+    inspect.exposures.push(
+        Exposure::new(Surface::Repl, "ledger")
+            .action("peek")
+            .fixed("tenant", json!(7))
+            .fields(["amount"]),
+    );
+    let registry = Registry::new(vec![record, inspect]).unwrap();
+    let tool = registry.tool(&Surface::Mcp, "ledger").unwrap();
+    assert_eq!(tool.description(), "Manage amounts.");
+    let mut actions = tool.operations();
+    let read = actions.next().unwrap();
+    let write = actions.next().unwrap();
+    assert_eq!(read.action(), Some("peek"));
+    assert_eq!(write.action(), Some("record"));
+
+    assert_eq!(read.name(), "inspect");
+    assert_eq!(read.description(), "Inspect an amount.");
+    assert_eq!(read.output_schema(), &json!({"type":"integer"}));
+    assert_eq!(write.output_schema(), &json!({"type":"string"}));
+    assert!(read.read_only());
+    assert!(!write.read_only());
+    assert_eq!(read.annotations().unwrap()["readOnlyHint"], true);
+    assert!(write.annotations().is_none());
+    assert!(!tool.read_only());
+    assert_eq!(tool.annotations()["readOnlyHint"], false);
+    let read_only_tool = registry.tool(&Surface::Repl, "ledger").unwrap();
+    assert!(read_only_tool.read_only());
+    assert_eq!(read_only_tool.annotations()["readOnlyHint"], true);
+
+    let arguments = json!({"amount":2});
+    let selected = json!({"action":"peek","amount":2});
+    let action_schema = opcon::SchemaValidator::new(read.input_schema()).unwrap();
+    let tool_schema = opcon::SchemaValidator::new(tool.input_schema()).unwrap();
+    assert!(action_schema.is_valid(&arguments));
+    assert!(!action_schema.is_valid(&selected));
+    assert!(!tool_schema.is_valid(&arguments));
+    assert!(tool_schema.is_valid(&selected));
+    let call = tool.prepare(selected).unwrap();
+    assert_eq!(call.operation, "inspect");
+    assert_eq!(call.request, json!({"amount":2,"tenant":7}));
+}
+
+#[test]
+fn bound_preparation_rejects_hidden_fields_and_unknown_inputs() {
+    let registry = Registry::new(vec![operation(exposed())]).unwrap();
+    let tool = registry.tool(&Surface::Mcp, "ledger").unwrap();
+    for arguments in [
+        json!({"action":"record","amount":2,"tenant":7}),
+        json!({"action":"record","amount":2,"optional":"private"}),
+        json!({"action":"record","amount":2,"unknown":true}),
+        json!({"action":"unknown","amount":2}),
+        json!({"amount":2}),
+    ] {
+        assert!(tool.prepare(arguments).is_err());
+    }
+}

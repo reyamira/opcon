@@ -241,6 +241,66 @@ You can send the typed response directly, including any handler error.
 Deserializing a request enum directly skips the exposure rules and schema checks in `prepare`.
 For public calls, run `prepare` on the server and check permissions before dispatch.
 
+## Embedded tools
+
+An application can use the registry directly for a command palette, plugin, script, or agent.
+No optional feature or server is required.
+Use an explicit `Surface::Named` exposure to keep an internal tool off public interfaces.
+
+```rust
+use opcon::{Exposure, JsonValue, Surface};
+use serde_json::{Value, json};
+
+fn palette(_: &str, _: &Value) -> Vec<Exposure> {
+    vec![Exposure::new(Surface::Named("palette".into()), "view").action("zoom")]
+}
+
+#[derive(Debug, serde::Serialize, serde::Deserialize, schemars::JsonSchema)]
+struct Zoom { percent: u32 }
+
+#[opcon::service(typescript = false)]
+trait Editor {
+    /// Set the zoom level.
+    #[operation(exposures = palette)]
+    fn zoom(request: Zoom) -> Result<JsonValue, String>;
+}
+
+struct Window(u32);
+impl EditorSync for Window {
+    fn zoom(&mut self, request: Zoom) -> Result<JsonValue, String> {
+        self.0 = request.percent;
+        Ok(json!(self.0).into())
+    }
+}
+
+let registry = EditorContract::try_registry().unwrap();
+let surface = Surface::Named("palette".into());
+for tool in registry.iter_tools(&surface) {
+    println!("{}: {}", tool.name(), tool.description());
+}
+
+let tool = registry.tool(&surface, "view").unwrap();
+let call = tool.prepare(json!({"action": "zoom", "percent": 125})).unwrap();
+let max_zoom = 200;
+let request = EditorContract::decode_authorized(call, |request| {
+    let EditorRequest::Zoom { request } = request;
+    (request.percent <= max_zoom).then_some(()).ok_or("zoom_limit")
+}).unwrap();
+let mut window = Window(100);
+let response = EditorContract::dispatch_sync(&mut window, request);
+assert_eq!(EditorContract::into_result(response).unwrap().0, json!(125));
+```
+
+`ToolRef` and `OperationRef` borrow the registry, not the lookup keys.
+You can keep a tool handle with the application's callback instead of looking up the name again.
+Use `tool.input_schema()` for the complete call, including the `action` selector on grouped tools.
+`tool.operations()` yields one projection per action, or one with `action() == None` for a flat tool.
+Each projection has its own description, annotations, input schema without the group selector, and successful output schema.
+
+`tool.prepare(arguments)` applies the same exposure rules and validation as `registry.prepare(surface, name, arguments)`.
+Use the originating contract to decode the result and apply your application's policy.
+Neither the surface nor a read-only hint grants permission to dispatch.
+
 ## Async and mixed declarations
 
 All-async and mixed `fn`/`async fn` declarations generate `<Service>Async`.

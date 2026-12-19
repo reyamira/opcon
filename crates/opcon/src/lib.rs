@@ -23,7 +23,7 @@ mod typescript;
 
 pub use manifest::{ContractIdentity, Manifest};
 pub use opcon_macros::service;
-pub use registry::{Exposure, Operation, PreparedCall, Registry, Surface};
+pub use registry::{Exposure, Operation, OperationRef, PreparedCall, Registry, Surface, ToolRef};
 pub use schema::SchemaValidator;
 #[cfg(feature = "typescript")]
 pub use typescript::{TYPESCRIPT_JSON_VALUE, TypeScript, typescript_binding};
